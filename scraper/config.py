@@ -141,6 +141,16 @@ LOJAS: List[LojaConfig] = [
         category_paths=("climatizacao/ar-condicionado",),
     ),
     LojaConfig(
+        id="bomar",
+        nome="Bom Ar Condicionado",
+        base_url="https://www.bomarcondicionado.com.br",
+        tipo="fisica_goiania",
+        plataforma="bomar",
+        cidade_loja="Goiânia - GO",
+        retirada_goiania_disponivel=True,
+        observacao="Especialista com loja física em Goiânia, 10% OFF no PIX, 10x sem juros e entrega própria em 3 dias úteis",
+    ),
+    LojaConfig(
         id="catral",
         nome="Catral",
         base_url="https://www.catral.com.br",
@@ -260,8 +270,32 @@ LOJAS: List[LojaConfig] = [
     ),
 ]
 
-# Links de consulta rápida em lojas físicas em Goiânia que não expõem API aberta de frete
+# Lojas físicas locais e grandes marketplaces com WAF/anti-bot (consulta em 1 clique pré-filtrada)
 LOJAS_FISICAS_REFERENCIA_GOIANIA = [
+    {
+        "nome": "Mercado Livre (Full / Entrega Rápida)",
+        "endereco": "Online — entrega rápida no CEP 74911-110",
+        "url_9k": "https://lista.mercadolivre.com.br/ar-condicionado-split-inverter-9000-btus-frio-wifi-220v",
+        "url_12k": "https://lista.mercadolivre.com.br/ar-condicionado-split-inverter-12000-btus-frio-wifi-220v",
+        "url_cassete": "https://lista.mercadolivre.com.br/ar-condicionado-cassete-1-via-inverter-220v",
+        "observacao": "API/site exige login ou bloqueia consultas automáticas de servidor — atalhos diretos já filtrados",
+    },
+    {
+        "nome": "Magalu (Magazine Luiza — Lojas em Goiânia)",
+        "endereco": "Online + retirada em lojas físicas de Goiânia",
+        "url_9k": "https://www.magazineluiza.com.br/busca/ar+condicionado+inverter+9000+wifi+frio+220v/",
+        "url_12k": "https://www.magazineluiza.com.br/busca/ar+condicionado+inverter+12000+wifi+frio+220v/",
+        "url_cassete": "https://www.magazineluiza.com.br/busca/ar+condicionado+cassete+1+via+inverter/",
+        "observacao": "Protegido por WAF contra robôs em nuvem — abra em 1 clique para conferir ofertas e retirada em Goiânia",
+    },
+    {
+        "nome": "Carrefour (Hipermercado Goiânia + Online)",
+        "endereco": "Av. T-9 / Goiânia - GO + Marketplace",
+        "url_9k": "https://www.carrefour.com.br/busca/ar-condicionado-inverter-9000-wifi-220v",
+        "url_12k": "https://www.carrefour.com.br/busca/ar-condicionado-inverter-12000-wifi-220v",
+        "url_cassete": "https://www.carrefour.com.br/busca/ar-condicionado-cassete-1-via-inverter",
+        "observacao": "Protegido por WAF contra consultas de servidor — atalhos diretos já filtrados",
+    },
     {
         "nome": "Frigelar — Filial Goiânia",
         "endereco": "Av. T-63 / Setor Bela Vista e região — Goiânia, GO",

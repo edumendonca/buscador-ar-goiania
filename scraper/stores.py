@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import math
 import re
@@ -990,11 +991,347 @@ def coletar_loja_leroy(loja: LojaConfig) -> Tuple[List[Dict[str, Any]], Dict[str
     return ofertas_finais, resumo
 
 
+def _simular_frete_bomar(
+    session: requests.Session,
+    loja: LojaConfig,
+    product_id: str,
+    sku: str,
+    preco_unit: float,
+    quantidade: int = 1,
+    cep: str = CEP_DESTINO,
+    data_limite: Optional[date] = DATA_LIMITE_ENTREGA,
+) -> Optional[Dict[str, Any]]:
+    """Simula frete e prazo reais na API CloudCommerce da Bom Ar Condicionado (Goiânia)."""
+    url = f"{loja.base_url}/_api/modules/calculate_shipping"
+    payload = {
+        "to": {"zip": cep},
+        "items": [
+            {
+                "product_id": product_id,
+                "sku": str(sku),
+                "quantity": int(quantidade),
+                "price": float(preco_unit),
+                "final_price": float(preco_unit),
+            }
+        ],
+    }
+    try:
+        resp = session.post(url, json=payload, timeout=12)
+        if resp.status_code != 200:
+            return None
+        data = resp.json()
+    except Exception as exc:
+        logger.debug("Erro frete Bom Ar sku=%s: %s", sku, exc)
+        return None
+
+    hoje_brt = datetime.now(BRT).date()
+    aplicar_limite = data_limite is not None and hoje_brt <= data_limite
+
+    servicos_validos = []
+    for bloco in data.get("result") or []:
+        svcs = (bloco.get("response") or {}).get("shipping_services") or []
+        for sv in svcs:
+            line = sv.get("shipping_line") or {}
+            dt_info = line.get("delivery_time") or {}
+            post_info = line.get("posting_deadline") or {}
+            dias = int(dt_info.get("days") or 0) + int(post_info.get("days") or 0)
+            working = bool(dt_info.get("working_days", True))
+            cod = f"{max(dias, 1)}bd" if working else f"{max(dias, 1)}d"
+            dt_est = calcular_data_entrega(cod, data_base=hoje_brt)
+            if aplicar_limite and (dt_est is None or dt_est > data_limite):
+                continue
+            valor = round(float(line.get("total_price", line.get("price", 0.0)) or 0.0), 2)
+            prazo_txt = _parse_prazo_dias(cod)
+            servicos_validos.append((valor, prazo_txt, dt_est, sv.get("label") or "Entrega Bom Ar"))
+
+    if not servicos_validos:
+        return {"disponivel_cep": False, "motivo_bloqueio": "prazo_excedido"}
+
+    valor, prazo_txt, dt_est, label = min(servicos_validos, key=lambda x: x[0])
+    return {
+        "disponivel_cep": True,
+        "frete_entrega": valor,
+        "prazo_entrega": prazo_txt,
+        "data_entrega_iso": dt_est.isoformat() if dt_est else None,
+        "data_entrega_br": dt_est.strftime("%d/%m/%Y") if dt_est else None,
+        "frete_efetivo": valor,
+        "modo_frete": "entrega",
+        "retirada_goiania": None,
+        "label_frete": label,
+    }
+
+
+def _obter_regras_pagamento_bomar(session: requests.Session, loja: LojaConfig) -> Tuple[float, int]:
+    """Consulta desconto percentual de PIX e máximo de parcelas sem juros na Bom Ar."""
+    desconto_pix_pct = 10.0
+    max_parcelas = 10
+    try:
+        r = session.post(
+            f"{loja.base_url}/_api/modules/list_payments",
+            json={"amount": {"subtotal": 3000.0, "total": 3000.0}},
+            timeout=10,
+        )
+        if r.status_code == 200:
+            pix_pcts = []
+            parcs = []
+            for bloco in r.json().get("result") or []:
+                for gw in (bloco.get("response") or {}).get("payment_gateways") or []:
+                    lbl = (gw.get("label") or "").lower()
+                    code = ((gw.get("payment_method") or {}).get("code") or "").lower()
+                    disc = gw.get("discount") or {}
+                    if ("pix" in lbl or code == "account_deposit") and disc.get("type") == "percentage":
+                        try:
+                            pix_pcts.append(float(disc.get("value") or 0.0))
+                        except (TypeError, ValueError):
+                            pass
+                    for opt in gw.get("installment_options") or []:
+                        if not opt.get("tax"):
+                            parcs.append(int(opt.get("number") or 1))
+            if pix_pcts:
+                desconto_pix_pct = max(pix_pcts)
+            if parcs:
+                max_parcelas = max(parcs)
+    except Exception as exc:
+        logger.debug("Fallback pagamento Bom Ar: %s", exc)
+    return desconto_pix_pct, max_parcelas
+
+
+def coletar_loja_bomar(loja: LojaConfig) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """Coleta catálogo via sitemap-catalog.xml, preços PIX/10x e frete real da Bom Ar Condicionado (Goiânia)."""
+    session = requests.Session()
+    session.headers.update(HEADERS_PADRAO)
+
+    try:
+        sm = session.get(f"{loja.base_url}/sitemap-catalog.xml", timeout=12)
+        if sm.status_code != 200:
+            return [], {
+                "loja_id": loja.id,
+                "loja_nome": loja.nome,
+                "loja_tipo": loja.tipo,
+                "cidade": loja.cidade_loja,
+                "observacao": loja.observacao,
+                "url": loja.base_url,
+                "produtos_varridos": 0,
+                "candidatos_elegiveis": 0,
+                "ofertas_com_frete_cep": 0,
+                "status": "erro",
+            }
+        todas_urls = re.findall(r"<loc>(.*?)</loc>", sm.text)
+    except Exception as exc:
+        logger.debug("Erro sitemap Bom Ar: %s", exc)
+        return [], {
+            "loja_id": loja.id,
+            "loja_nome": loja.nome,
+            "loja_tipo": loja.tipo,
+            "cidade": loja.cidade_loja,
+            "observacao": loja.observacao,
+            "url": loja.base_url,
+            "produtos_varridos": 0,
+            "candidatos_elegiveis": 0,
+            "ofertas_com_frete_cep": 0,
+            "status": "erro",
+        }
+
+    # Filtrar URLs candidatas de produto das capacidades e marcas monitoradas
+    urls_candidatas = [
+        u
+        for u in todas_urls
+        if any(b in u.lower() for b in ("9000", "12000", "18000", "22000", "24000"))
+        and any(m in u.lower() for m in ("gree", "lg", "midea", "samsung", "carrier"))
+    ]
+
+    desconto_pix_pct, max_parcelas = _obter_regras_pagamento_bomar(session, loja)
+    ofertas_finais: List[Dict[str, Any]] = []
+    elegiveis = 0
+
+    def _processar_bomar(url_prod: str) -> Optional[Dict[str, Any]]:
+        nonlocal elegiveis
+        try:
+            r = session.get(url_prod, timeout=12)
+            if r.status_code != 200:
+                return None
+            html_txt = r.content.decode("utf-8", errors="replace")
+            ld_prod = None
+            for bloco in re.findall(r'<script[^>]*ld\+json[^>]*>(.*?)</script>', html_txt, re.S):
+                if '"Product"' not in bloco:
+                    continue
+                try:
+                    parsed = json.loads(bloco)
+                    if isinstance(parsed, dict) and parsed.get("@type") == "Product":
+                        ld_prod = parsed
+                        break
+                except Exception:
+                    continue
+            if not ld_prod:
+                return None
+
+            offers = ld_prod.get("offers") or {}
+            if isinstance(offers, list):
+                offers = offers[0] if offers else {}
+            if "InStock" not in str(offers.get("availability") or ""):
+                return None
+
+            preco_parc = round(float(offers.get("price") or 0.0), 2)
+            if preco_parc <= 0:
+                return None
+
+            titulo = (ld_prod.get("name") or "").strip()
+            brand_obj = ld_prod.get("brand") or {}
+            marca_raw = brand_obj.get("name") if isinstance(brand_obj, dict) else str(brand_obj or "")
+            desc = (ld_prod.get("description") or "").strip()
+
+            prod_norm: Dict[str, Any] = {
+                "productName": titulo,
+                "brand": marca_raw,
+                "description": desc,
+            }
+            # Extrair ficha técnica estruturada embutida na página da Bom Ar
+            for m_spec in re.finditer(r'"([a-z0-9_]+)":(\[\{"text":[^\]]+\])', html_txt):
+                chave_spec = m_spec.group(1)
+                if chave_spec not in (
+                    "classificacao_energetica",
+                    "funcoes",
+                    "dimensoes_evaporadora",
+                    "tipo",
+                    "ciclo",
+                    "voltagem",
+                    "tecnologia",
+                ):
+                    continue
+                try:
+                    valores = [str(item.get("text", "")).strip() for item in json.loads(m_spec.group(2)) if item.get("text")]
+                except Exception:
+                    continue
+                if not valores:
+                    continue
+                if chave_spec == "classificacao_energetica":
+                    prod_norm["Classificacao Energetica"] = valores
+                elif chave_spec == "dimensoes_evaporadora":
+                    prod_norm["Dimensoes Evaporadora"] = valores
+                elif chave_spec == "tipo":
+                    prod_norm["Tipo"] = valores
+                elif chave_spec == "ciclo":
+                    prod_norm["Ciclo"] = valores
+                elif chave_spec == "voltagem":
+                    prod_norm["Voltagem"] = valores
+                elif chave_spec == "tecnologia":
+                    prod_norm["Tecnologia"] = valores
+                elif chave_spec == "funcoes":
+                    if any("wi-fi" in v.lower() or "wifi" in v.lower() for v in valores):
+                        prod_norm["Wi-Fi"] = ["Sim"]
+
+            meta = classificar_produto(prod_norm)
+            if not meta:
+                return None
+
+            preco_pix = round(preco_parc * (1.0 - desconto_pix_pct / 100.0), 2)
+            if preco_pix < meta["preco_minimo_sanidade"]:
+                return None
+
+            elegiveis += 1
+
+            pids = re.findall(r'&quot;_id&quot;:\[0,&quot;([a-f0-9]{24})&quot;\]', html_txt)
+            if not pids:
+                return None
+            pid = pids[0]
+            sku = str(ld_prod.get("sku") or pid)
+
+            sim = _simular_frete_bomar(session, loja, pid, sku, preco_parc, quantidade=1)
+            if not sim or not sim.get("disponivel_cep"):
+                return None
+
+            frete_1x = sim["frete_efetivo"]
+            frete_2x = None
+            if meta["categoria"] in ("split_9k", "split_12k"):
+                sim2 = _simular_frete_bomar(session, loja, pid, sku, preco_parc, quantidade=2)
+                if sim2 and sim2.get("disponivel_cep"):
+                    frete_2x = sim2["frete_efetivo"]
+
+            img_field = ld_prod.get("image") or ""
+            if isinstance(img_field, list):
+                img_url = str(img_field[0]) if img_field else ""
+            elif isinstance(img_field, dict):
+                img_url = str(img_field.get("url") or "")
+            else:
+                img_url = str(img_field)
+
+            total_pix_1x = round(preco_pix + frete_1x, 2)
+            total_parc_1x = round(preco_parc + frete_1x, 2)
+
+            oferta = {k: v for k, v in meta.items() if k != "preco_minimo_sanidade"}
+            oferta.update(
+                {
+                    "loja_id": loja.id,
+                    "loja_nome": loja.nome,
+                    "loja_base_nome": loja.nome,
+                    "loja_tipo": loja.tipo,
+                    "loja_cidade": loja.cidade_loja,
+                    "produto_id": pid,
+                    "sku_id": sku,
+                    "seller_id": "1",
+                    "seller_nome": loja.nome,
+                    "titulo": titulo,
+                    "modelo_ref": sku,
+                    "link": offers.get("url") or url_prod,
+                    "imagem": img_url,
+                    "preco_pix": preco_pix,
+                    "preco_parcelado": preco_parc,
+                    "preco_lista": preco_parc,
+                    "max_parcelas_sem_juros": max_parcelas,
+                    "valor_parcela_sem_juros": round(preco_parc / max(max_parcelas, 1), 2),
+                    "desconto_pix_pct": round(desconto_pix_pct, 1),
+                    "frete_entrega": sim.get("frete_entrega"),
+                    "prazo_entrega": sim.get("prazo_entrega"),
+                    "data_entrega_iso": sim.get("data_entrega_iso"),
+                    "data_entrega_br": sim.get("data_entrega_br"),
+                    "frete_1x": frete_1x,
+                    "frete_2x": frete_2x,
+                    "modo_frete": sim.get("modo_frete"),
+                    "retirada_goiania": None,
+                    "total_pix_com_frete": total_pix_1x,
+                    "total_parcelado_com_frete": total_parc_1x,
+                    "total_pix_retirada": None,
+                    "total_2x_pix_com_frete": (
+                        round(preco_pix * 2 + frete_2x, 2)
+                        if frete_2x is not None
+                        else round(total_pix_1x * 2, 2)
+                    ),
+                }
+            )
+            return oferta
+        except Exception as exc:
+            logger.debug("Erro produto Bom Ar %s: %s", url_prod, exc)
+            return None
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        futs = [pool.submit(_processar_bomar, u) for u in urls_candidatas]
+        for fut in as_completed(futs):
+            res = fut.result()
+            if res:
+                ofertas_finais.append(res)
+
+    resumo = {
+        "loja_id": loja.id,
+        "loja_nome": loja.nome,
+        "loja_tipo": loja.tipo,
+        "cidade": loja.cidade_loja,
+        "observacao": loja.observacao,
+        "url": loja.base_url,
+        "produtos_varridos": len(todas_urls),
+        "candidatos_elegiveis": elegiveis,
+        "ofertas_com_frete_cep": len(ofertas_finais),
+        "status": "ok",
+    }
+    return ofertas_finais, resumo
+
+
 def coletar_loja(loja: LojaConfig) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """Despacha a coleta conforme a plataforma da loja configurada."""
     if loja.plataforma == "dufrio":
         return coletar_loja_dufrio(loja)
     if loja.plataforma == "leroy":
         return coletar_loja_leroy(loja)
+    if loja.plataforma == "bomar":
+        return coletar_loja_bomar(loja)
     return coletar_loja_vtex(loja)
 
