@@ -298,11 +298,11 @@ LOJAS_FISICAS_REFERENCIA_GOIANIA = [
     },
     {
         "nome": "Frigelar — Filial Goiânia",
-        "endereco": "Av. T-63 / Setor Bela Vista e região — Goiânia, GO",
+        "endereco": "Av. Anhanguera, 7150 — Setor dos Funcionários, Goiânia - GO (a 50 m da Bom Ar)",
         "url_9k": "https://www.frigelar.com.br/ar-condicionado-split-inverter-9000-btus/c",
         "url_12k": "https://www.frigelar.com.br/ar-condicionado-split-inverter-12000-btus/c",
         "url_cassete": "https://www.frigelar.com.br/ar-condicionado-cassete/c",
-        "observacao": "Possui loja física em Goiânia (retirada / balcão com negociação para pacote de 5 unidades)",
+        "observacao": "Loja física ao lado da Bom Ar (retirada / balcão com negociação para pacote de 5 unidades)",
     },
     {
         "nome": "Novo Mundo — Lojas Goiânia",
@@ -329,3 +329,215 @@ LOJAS_FISICAS_REFERENCIA_GOIANIA = [
         "observacao": "Linha G-Top Auto, G-Diamond e Cassete 1 Via G-Línea (18k e 22k)",
     },
 ]
+
+# Metadados verificados das lojas físicas em Goiânia/RMG para o Guia de Visita Presencial
+ENDERECOS_LOJAS_GOIANIA = {
+    "dufrio": {
+        "endereco": "Av. Independência, 3314 — Setor Leste Vila Nova, Goiânia - GO",
+        "telefone": "(62) 3999-5300",
+        "horario": "Seg a Sex: 08h–18h",
+        "maps_url": "https://www.google.com/maps/search/?api=1&query=Dufrio+Avenida+Independencia+3314+Goiania",
+        "destaque_visita": "Menor combo de loja única com Cassete 18k (Carrier) · negocie retirada no balcão sem frete",
+    },
+    "bomar": {
+        "endereco": "Av. Anhanguera, 7096 — Setor dos Funcionários, Goiânia - GO",
+        "telefone": "(62) 3093-0772",
+        "horario": "Seg a Sex: 08h–18h",
+        "maps_url": "https://www.google.com/maps/search/?api=1&query=Bom+Ar+Condicionado+Avenida+Anhanguera+7096+Goiania",
+        "destaque_visita": "Estoque real com retirada em 30 min · 10x s/ juros · a 50 m da Frigelar e 5 min da Catral",
+    },
+    "catral": {
+        "endereco": "Rua 246, 450 — Setor Coimbra, Goiânia - GO",
+        "telefone": "(62) 4008-7000",
+        "horario": "Seg a Qua: 08h–18h · Qui: 08h–14h · Sáb: 08h–13h",
+        "maps_url": "https://www.google.com/maps/search/?api=1&query=Catral+Rua+246+450+Setor+Coimbra+Goiania",
+        "destaque_visita": "Pacote 100% Gree (G-Top + G-Línea) · 10x s/ juros · Frete grátis ou retira em 1 dia útil",
+    },
+    "casadopicapau": {
+        "endereco": "Av. Castelo Branco, 3621 — Rodoviário, Goiânia (e filial Av. Independência, Aparecida)",
+        "telefone": "0800 321 4321",
+        "horario": "Seg a Qua: 08h–18h · Qui: 08h–12h",
+        "maps_url": "https://www.google.com/maps/search/?api=1&query=Casa+do+Pica-Pau+Avenida+Castelo+Branco+3621+Goiania",
+        "destaque_visita": "Imbatível nos 4 Splits (frete grátis / retira 1 dia útil) · Cassete 1 Via bem mais caro lá",
+    },
+    "fujioka": {
+        "endereco": "Lojas em Goiânia e Aparecida de Goiânia (CD local)",
+        "telefone": "(62) 3238-8000",
+        "horario": "Horário comercial / shoppings",
+        "maps_url": "https://www.google.com/maps/search/?api=1&query=Fujioka+Goiania",
+        "destaque_visita": "Menor preço absoluto no Split 9k (Gree G-Top frete grátis), mas sem Split 12k e Cassete 24k",
+    },
+    "leroymerlin": {
+        "endereco": "Av. Goiás Norte — Goiânia - GO",
+        "telefone": "4020-5376",
+        "horario": "Seg a Sáb: 08h–21h · Dom: 09h–19h",
+        "maps_url": "https://www.google.com/maps/search/?api=1&query=Leroy+Merlin+Goiania",
+        "destaque_visita": "Retirada rápida em loja quando disponível, mas estoque limitado de Split 9k e Cassete 1 Via",
+    },
+}
+
+# Benchmark manual verificado dos Top 2 modelos mais baratos por categoria nos marketplaces com anti-bot
+# (valores indicativos de anúncio sem frete calculado para o CEP 74911-110; atualizados manualmente)
+BENCHMARK_MARKETPLACES_DATA = "29/12/2026"
+BENCHMARK_MARKETPLACES = {
+    ("split_9k", "gree_gtop"): {
+        "mercadolivre": {
+            "preco_txt": "R$ 1.972 no PIX",
+            "detalhe": "Via Frigelar (R$ 2.144 parc.) — confira frete p/ CEP",
+            "url": "https://lista.mercadolivre.com.br/ar-condicionado-gree-g-top-9000",
+            "destaque": True,
+        },
+        "magalu": {
+            "preco_txt": "~R$ 2.502 no PIX",
+            "detalhe": "6% OFF de R$ 2.662 em 10x (Frigelar / Pica-Pau)",
+            "url": "https://www.magazineluiza.com.br/ar-condicionado-split-inverter-9000-btus-gree-g-top-auto-connection-high-wall-so-frio-gwc09atb-d6dna1a-i-gwc09atb-d6dna1a-o-220v/p/kd7a838b2h/ar/aciv/",
+            "destaque": False,
+        },
+        "carrefour": {
+            "preco_txt": "~R$ 2.174 parc.",
+            "detalhe": "10x R$ 217,37 no Cartão Carrefour (+ frete)",
+            "url": "https://www.carrefour.com.br/produto/ar-condicionado-split-hw-g-top-auto-inverter-wi-fi-gree-9-000-btus-so-frio-220v-331822822",
+            "destaque": False,
+        },
+    },
+    ("split_9k", "midea_airvolution"): {
+        "mercadolivre": {
+            "preco_txt": "R$ 2.118",
+            "detalhe": "Via Leveros (+ frete; evitar versão Lite sem Wi-Fi)",
+            "url": "https://lista.mercadolivre.com.br/midea-airvolution",
+            "destaque": False,
+        },
+        "magalu": {
+            "preco_txt": "R$ 2.104 em 10x",
+            "detalhe": "Via Dufrio / FrioPeças (+ frete; checar PIX)",
+            "url": "https://www.magazineluiza.com.br/ar-condicionado-split-midea-inverter-ai-airvolution-9000-btu-h-frio-42efvcb09m5-220-volts/p/ja764c6bh2/ar/aciv/",
+            "destaque": False,
+        },
+        "carrefour": {
+            "preco_txt": "~R$ 2.283",
+            "detalhe": "Anúncio 3P (+ frete)",
+            "url": "https://www.carrefour.com.br/produto/ar-condicionado-split-midea-ai-airvolution-9000-btu-r32-frio-42efvcb09m5-branco-220v-340431882",
+            "destaque": False,
+        },
+    },
+    ("split_12k", "midea_airvolution"): {
+        "mercadolivre": {
+            "preco_txt": "Consultar anúncio",
+            "detalhe": "Via Webcontinental / Volix (confirmar frete CEP)",
+            "url": "https://www.mercadolivre.com.br/ar-condicionado-split-12000-btus-ai-airvolution-frio-midea-branco/p/MLB66987790",
+            "destaque": False,
+        },
+        "magalu": {
+            "preco_txt": "~R$ 2.493–2.574 PIX",
+            "detalhe": "R$ 2.710–2.862 em 10x (Dufrio / FrioPeças + frete)",
+            "url": "https://www.magazineluiza.com.br/ar-condicionado-split-inverter-12000-btus-midea-ai-airvolution-frio-42efvcb12m5-220v/p/fah0khah1e/ar/aciv/",
+            "destaque": False,
+        },
+        "carrefour": {
+            "preco_txt": "~R$ 2.249 parc.",
+            "detalhe": "10x R$ 224,90 Cartão Carrefour (+ frete)",
+            "url": "https://www.carrefour.com.br/produto/ar-condicionado-split-inverter-midea-ai-airvolution-12000-btus-frio-220v-38tavcb12m5-340602923",
+            "destaque": False,
+        },
+    },
+    ("split_12k", "gree_gside"): {
+        "mercadolivre": {
+            "preco_txt": "R$ 2.299",
+            "detalhe": "Via Clima Rio (38% OFF) — checar frete p/ CEP!",
+            "url": "https://www.mercadolivre.com.br/ar-condicionado-split-g-side-gree-12000-btus-frio-220v/p/MLB74326849",
+            "destaque": True,
+        },
+        "magalu": {
+            "preco_txt": "R$ 2.572 no PIX",
+            "detalhe": "Via Denteck (10% OFF + frete; Dufrio R$ 2.970)",
+            "url": "https://www.magazineluiza.com.br/busca/gree+12000+btus+g+side/",
+            "destaque": False,
+        },
+        "carrefour": {
+            "preco_txt": "~R$ 3.136 parc.",
+            "detalhe": "10x R$ 313,56 Cartão Carrefour (+ frete)",
+            "url": "https://www.carrefour.com.br/produto/ar-condicionado-split-hi-wall-inverter-gree-g-side-12000-btuh-frio-gwc12atcxb-d6dna3c-220-volts-340003700",
+            "destaque": False,
+        },
+    },
+    ("cassete_18k", "carrier_cassete"): {
+        "mercadolivre": {
+            "preco_txt": "R$ 5.938",
+            "detalhe": "Via Denteck (+ frete; mais caro que direto)",
+            "url": "https://www.mercadolivre.com.br/cassete-1-via-18000-btu-inverter-carrier-frio-220v/up/MLBU5544949754",
+            "destaque": False,
+        },
+        "magalu": {
+            "preco_txt": "R$ 5.999 no PIX",
+            "detalhe": "Via Denteck / Continental Center (+ frete)",
+            "url": "https://www.magazineluiza.com.br/ar-condicionado-split-cassete-1-via-carrier-18000-btus-frio-inverter-220v-r32-38tvcf18515mc/p/cjej2k4098/ar/arca/",
+            "destaque": False,
+        },
+        "carrefour": {
+            "preco_txt": "Consultar anúncio",
+            "detalhe": "Vendido por parceiros 3P (+ frete)",
+            "url": "https://www.carrefour.com.br/produto/ar-condicionado-18000-btus-split-cassete-1-via-inverter-carrier-frio-40kvqof18c5-220v-340176767",
+            "destaque": False,
+        },
+    },
+    ("cassete_18k", "gree_glinea"): {
+        "mercadolivre": {
+            "preco_txt": "Consultar anúncio",
+            "detalhe": "Via FrioPeças / CentralAr (+ frete)",
+            "url": "https://www.mercadolivre.com.br/ar-condicionado-split-cassete-1-via-inverter-r-32-g-linea-gree-18000-btus-frio/p/MLB59894965",
+            "destaque": False,
+        },
+        "magalu": {
+            "preco_txt": "R$ 6.190 no PIX",
+            "detalhe": "Via FrioPeças (+ frete ~R$ 355)",
+            "url": "https://www.magazineluiza.com.br/ar-condicionado-split-cassete-1-via-inverter-gree-g-linea-18-000-btus-r-32-so-frio-220v-monofasico/p/ga477akhdj/ar/arca/",
+            "destaque": False,
+        },
+        "carrefour": {
+            "preco_txt": "~R$ 5.462–5.916",
+            "detalhe": "10x no Cartão Carrefour (+ frete — checar estoque!)",
+            "url": "https://www.carrefour.com.br/produto/ar-condicionado-cassete-via-inverter-gree-000-btuh-frio-monofasico-gkcda-ddnaa-0-volts-336833460",
+            "destaque": True,
+        },
+    },
+    ("cassete_24k", "gree_glinea"): {
+        "mercadolivre": {
+            "preco_txt": "R$ 8.729",
+            "detalhe": "Via CentralAr (bem acima da FrioPeças e Bom Ar)",
+            "url": "https://www.mercadolivre.com.br/ar-condicionado-cassete-gree-inverter-1-via-22000-btus-frio-r-32/p/MLB60861144",
+            "destaque": False,
+        },
+        "magalu": {
+            "preco_txt": "R$ 7.188 no PIX",
+            "detalhe": "Mesmo anúncio da FrioPeças (+ frete)",
+            "url": "https://www.magazineluiza.com.br/busca/ar+condicionado+gree+22000+btus/",
+            "destaque": False,
+        },
+        "carrefour": {
+            "preco_txt": "~R$ 7.274 parc.",
+            "detalhe": "10x R$ 727,41 Cartão Carrefour (+ frete)",
+            "url": "https://www.carrefour.com.br/produto/ar-condicionado-split-cassete-1-via-g-linea-inverter-gree-22000-btus-fr-220v-mono-gkc22da-d6dna1ai-338145218",
+            "destaque": False,
+        },
+    },
+    ("cassete_24k", "carrier_cassete"): {
+        "mercadolivre": {
+            "preco_txt": "Consultar anúncio",
+            "detalhe": "Anúncios 1 Via 24k (+ frete)",
+            "url": "https://www.mercadolivre.com.br/ar-condicionado-k7-1-via-carrier-24000-btu-fr-inv-r32/p/MLB75079331",
+            "destaque": False,
+        },
+        "magalu": {
+            "preco_txt": "R$ 8.459–8.531 PIX",
+            "detalhe": "Via Denteck / Continental (+ frete)",
+            "url": "https://www.magazineluiza.com.br/ar-condicionado-split-cassete-1-via-carrier-24000-btus-frio-inverter-220v-r32-38tvcf24515mc/p/cac72j3ehg/ar/arca/",
+            "destaque": False,
+        },
+        "carrefour": {
+            "preco_txt": "Consultar anúncio",
+            "detalhe": "Anúncios 3P (+ frete)",
+            "url": "https://www.carrefour.com.br/produto/ar-condicionado-split-cassete-1-via-inverter-carrier-24000-btuh-frio-monofasico-40kvqof24c5-220-volts-339807745",
+            "destaque": False,
+        },
+    },
+}

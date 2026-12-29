@@ -694,6 +694,228 @@
     `;
   }
 
+  function renderGynVisitGuide() {
+    const cardsEl = document.getElementById("gyn-visit-cards");
+    const tbody = document.getElementById("gyn-visit-body");
+    const guia = state.data?.guia_visita_goiania;
+    if (!cardsEl || !tbody || !guia) return;
+
+    const rot = guia.roteiro_anhanguera;
+    const v18 = guia.vencedora_18k;
+    const comb = guia.combinacao_local_otima;
+
+    const cardsHtml = [];
+
+    if (rot) {
+      cardsHtml.push(`
+        <article class="visit-card is-highlight">
+          <div class="visit-card-tag">🏆 Melhor Roteiro (3 lojas em 1 manhã)</div>
+          <h3 class="visit-card-title">${esc(rot.loja_ancora)} + vizinhas</h3>
+          <p class="visit-card-addr">${esc(rot.endereco)} · <strong>${esc(rot.telefone)}</strong></p>
+          <p class="visit-card-desc">
+            Estoque físico real com <strong>retirada em 30 min</strong> e 10x s/ juros.
+            ${rot.combo_24k_retirando ? `Menor combo de loja única c/ Cassete 22k/24k (<span class="mono"><strong>${brl(rot.combo_24k_retirando)}</strong></span> retirando).` : ""}
+          </p>
+          <ul class="visit-sublist">
+            ${(rot.vizinhas || []).map((v) => `<li>${esc(v)}</li>`).join("")}
+          </ul>
+          <div class="visit-card-foot">
+            <a class="visit-link" href="${esc(rot.maps_url)}" target="_blank" rel="noopener">Abrir rota no Google Maps ↗</a>
+          </div>
+        </article>
+      `);
+    }
+
+    if (v18) {
+      cardsHtml.push(`
+        <article class="visit-card">
+          <div class="visit-card-tag accent">🥇 Menor Combo em 1 Loja Só (c/ 18k)</div>
+          <h3 class="visit-card-title">${esc(v18.loja_nome)}</h3>
+          <p class="visit-card-addr">${esc(v18.endereco)} · <strong>${esc(v18.telefone)}</strong></p>
+          <div class="visit-kpi-row">
+            <div>
+              <span class="visit-kpi-label">Retirando (PIX)</span>
+              <strong class="visit-kpi-val mono">${brl(v18.combo_retirando)}</strong>
+            </div>
+            <div>
+              <span class="visit-kpi-label">Com entrega</span>
+              <strong class="visit-kpi-val muted mono">${brl(v18.combo_com_frete)}</strong>
+            </div>
+          </div>
+          <p class="visit-card-desc">
+            Destaque no Cassete 1 Via 18k ${esc(v18.cassete_marca)} (<span class="mono">${brl(v18.cassete_pix)}</span> no PIX). Peça para zerar o frete retirando na filial ou negociando o pacote de 5 máquinas.
+          </p>
+          <div class="visit-card-foot">
+            <a class="visit-link" href="${esc(v18.maps_url)}" target="_blank" rel="noopener">Abrir no Google Maps ↗</a>
+          </div>
+        </article>
+      `);
+    }
+
+    if (comb && comb.combo_18k) {
+      const econ18Txt =
+        comb.economia_vs_online_18k > 0
+          ? `<span class="badge free">Economiza ${brl(comb.economia_vs_online_18k)} vs online</span>`
+          : "";
+      cardsHtml.push(`
+        <article class="visit-card">
+          <div class="visit-card-tag green">💰 Economia Máxima Local (2–3 lojas GYN)</div>
+          <h3 class="visit-card-title">Tudo em Goiânia até 04/01</h3>
+          <div class="visit-kpi-row">
+            <div>
+              <span class="visit-kpi-label">Pacote c/ 18k</span>
+              <strong class="visit-kpi-val mono">${brl(comb.combo_18k)}</strong>
+            </div>
+            ${
+              comb.combo_24k
+                ? `<div>
+                    <span class="visit-kpi-label">Pacote c/ 24k/22k</span>
+                    <strong class="visit-kpi-val mono">${brl(comb.combo_24k)}</strong>
+                   </div>`
+                : ""
+            }
+          </div>
+          <ul class="visit-sublist">
+            ${comb.split_9k ? `<li><strong>2× 9k:</strong> ${esc(comb.split_9k.loja)} (${esc(comb.split_9k.marca)}) — <span class="mono">${brl(comb.split_9k.total_2x)}</span>${comb.split_9k.frete_gratis ? " frete grátis" : ""}</li>` : ""}
+            ${comb.split_12k ? `<li><strong>2× 12k:</strong> ${esc(comb.split_12k.loja)} (${esc(comb.split_12k.marca)}) — <span class="mono">${brl(comb.split_12k.total_2x)}</span>${comb.split_12k.frete_gratis ? " frete grátis" : ""}</li>` : ""}
+            ${comb.cassete_18k ? `<li><strong>1× 18k:</strong> ${esc(comb.cassete_18k.loja)} (${esc(comb.cassete_18k.marca)}) — <span class="mono">${brl(comb.cassete_18k.preco_pix)}</span> retirando</li>` : ""}
+            ${comb.cassete_24k ? `<li><strong>1× 24k/22k:</strong> ${esc(comb.cassete_24k.loja)} (${esc(comb.cassete_24k.marca)}) — <span class="mono">${brl(comb.cassete_24k.preco_pix)}</span> retirando</li>` : ""}
+          </ul>
+          <div class="visit-card-foot">${econ18Txt}</div>
+        </article>
+      `);
+    }
+
+    cardsEl.innerHTML = cardsHtml.join("");
+
+    const v18Id = v18?.loja_id;
+    const v24Id = guia.vencedora_24k?.loja_id;
+
+    tbody.innerHTML = (guia.lojas || [])
+      .map((l) => {
+        const c18Cell = l.tem_combo_18k
+          ? `
+            <div class="cell-price mono">
+              ${brl(l.combo_18k_retirando)}
+              ${l.loja_id === v18Id ? `<span class="badge free" style="margin-left:5px">Menor 18k</span>` : ""}
+            </div>
+            <div class="cell-detail">
+              ${l.frete_gratis ? "Frete grátis p/ 74911-110" : `c/ entrega: <span class="mono">${brl(l.combo_18k_com_frete)}</span>`}
+            </div>
+            <div class="cell-detail">Cassete: ${esc(l.melhor_18k?.marca || "")} (${brl(l.melhor_18k?.preco_pix)})</div>
+          `
+          : `<span class="cell-detail">Combo incompleto</span>`;
+
+        const c24Cell = l.tem_combo_24k
+          ? `
+            <div class="cell-price mono">
+              ${brl(l.combo_24k_retirando)}
+              ${l.loja_id === v24Id ? `<span class="badge free" style="margin-left:5px">Menor 24k</span>` : ""}
+            </div>
+            <div class="cell-detail">
+              ${l.frete_gratis ? "Frete grátis p/ 74911-110" : `c/ entrega: <span class="mono">${brl(l.combo_24k_com_frete)}</span>`}
+            </div>
+            <div class="cell-detail">Cassete: ${esc(l.melhor_24k?.marca || "")} (${brl(l.melhor_24k?.preco_pix)})</div>
+          `
+          : `<span class="cell-detail">Combo incompleto</span>`;
+
+        const splitsCell =
+          l.splits_retirando != null
+            ? `
+              <div class="mono"><strong>${brl(l.splits_retirando)}</strong></div>
+              <div class="cell-detail">9k: ${esc(l.melhor_9k?.marca)} ${brl(l.melhor_9k?.preco_pix)} · 12k: ${esc(l.melhor_12k?.marca)} ${brl(l.melhor_12k?.preco_pix)}</div>
+            `
+            : l.melhor_9k
+              ? `<div class="cell-detail">Só 9k: ${esc(l.melhor_9k.marca)} <strong class="mono">${brl(l.melhor_9k.preco_pix)}</strong></div>`
+              : l.melhor_12k
+                ? `<div class="cell-detail">Só 12k: ${esc(l.melhor_12k.marca)} <strong class="mono">${brl(l.melhor_12k.preco_pix)}</strong></div>`
+                : `<span class="cell-detail">—</span>`;
+
+        return `
+          <tr class="${l.loja_id === v18Id || l.loja_id === v24Id ? "row-highlight" : ""}">
+            <td>
+              <strong><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.loja_nome)}</a></strong>
+              <div class="cell-detail">${esc(l.endereco)}</div>
+              <div class="cell-detail">
+                ${l.telefone ? `<span>${esc(l.telefone)}</span> · ` : ""}
+                ${l.maps_url ? `<a class="cell-link" href="${esc(l.maps_url)}" target="_blank" rel="noopener">Mapa ↗</a>` : ""}
+              </div>
+            </td>
+            <td>${c18Cell}</td>
+            <td>${c24Cell}</td>
+            <td>${splitsCell}</td>
+            <td><div class="cell-detail" style="color:var(--text-secondary)">${esc(l.destaque_visita)}</div></td>
+          </tr>
+        `;
+      })
+      .join("");
+  }
+
+  function renderMarketplaceCompare() {
+    const tbody = document.getElementById("mkt-compare-body");
+    const dateEl = document.getElementById("mkt-verify-date");
+    const noteEl = document.getElementById("mkt-compare-note");
+    const mkt = state.data?.comparativo_marketplaces;
+    if (!tbody || !mkt) return;
+
+    if (dateEl && mkt.data_verificacao) {
+      dateEl.textContent = `Pesquisa manual: ${mkt.data_verificacao}`;
+    }
+    if (noteEl && mkt.nota) {
+      noteEl.textContent = mkt.nota;
+    }
+
+    function renderMktCell(entry) {
+      if (!entry) return `<span class="cell-detail">—</span>`;
+      const cls = entry.destaque ? "mkt-cell-hot" : "";
+      const tag = entry.destaque ? `<span class="badge mkt-hot">🔥 Checar frete</span>` : "";
+      return `
+        <div class="${cls}">
+          <div class="mkt-price-line">
+            <strong class="mono">${esc(entry.preco_txt)}</strong>
+            ${tag}
+          </div>
+          <div class="cell-detail">${esc(entry.detalhe)}</div>
+          <a class="cell-link" href="${esc(entry.url)}" target="_blank" rel="noopener">Abrir anúncio ↗</a>
+        </div>
+      `;
+    }
+
+    const rows = [];
+    (mkt.categorias || []).forEach((bloco) => {
+      rows.push(`
+        <tr class="mkt-group-row">
+          <td colspan="5">${esc(bloco.titulo)}</td>
+        </tr>
+      `);
+      (bloco.modelos || []).forEach((m) => {
+        const freteTxt = m.frete_radar === 0 ? "Frete GRÁTIS" : `+ frete ${brl(m.frete_radar)}`;
+        rows.push(`
+          <tr>
+            <td>
+              <div class="offer-badges" style="margin-bottom:4px">
+                <span class="badge brand">${esc(m.marca)}</span>
+                <span class="badge accent">Modelo #${m.rank_modelo}</span>
+              </div>
+              <strong>${esc(m.modelo_label)}</strong>
+            </td>
+            <td>
+              <div class="cell-price mono">${brl(m.preco_radar)}</div>
+              <div class="cell-detail">${esc(m.loja_radar)} · ${esc(freteTxt)}</div>
+              <div class="cell-detail">Entrega: ${esc(m.prazo_radar || "até 15/01")}</div>
+              <a class="cell-link" href="${esc(m.link_radar)}" target="_blank" rel="noopener">Ver no radar ↗</a>
+            </td>
+            <td>${renderMktCell(m.marketplaces?.mercadolivre)}</td>
+            <td>${renderMktCell(m.marketplaces?.magalu)}</td>
+            <td>${renderMktCell(m.marketplaces?.carrefour)}</td>
+          </tr>
+        `);
+      });
+    });
+
+    tbody.innerHTML = rows.join("");
+  }
+
   async function init() {
     bindEvents();
     try {
@@ -710,6 +932,8 @@
       renderRecordBanner();
       renderCombo();
       renderCasseteCompare();
+      renderGynVisitGuide();
+      renderMarketplaceCompare();
       renderOffers();
       renderHistory();
       renderStores();

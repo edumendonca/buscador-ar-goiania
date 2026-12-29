@@ -862,6 +862,177 @@ a {
   color: var(--text-secondary);
 }
 
+/* Guia de Visita em Goiânia */
+.visit-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.visit-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.visit-card.is-highlight {
+  border-color: var(--accent);
+  background: linear-gradient(180deg, #f6fbfb 0%, #ffffff 55%);
+}
+
+.visit-card-tag {
+  display: inline-flex;
+  align-self: flex-start;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--gyn-soft);
+  border: 1px solid var(--gyn-border);
+  color: var(--gyn);
+}
+
+.visit-card-tag.accent {
+  background: var(--accent-soft);
+  border-color: #b5dfde;
+  color: var(--accent);
+}
+
+.visit-card-tag.green {
+  background: var(--green-soft);
+  border-color: #b7e4c7;
+  color: var(--green);
+}
+
+.visit-card-title {
+  font-size: 1.04rem;
+  font-weight: 700;
+  margin: 0;
+  color: var(--text);
+}
+
+.visit-card-addr {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  margin: 0;
+  line-height: 1.4;
+}
+
+.visit-card-desc {
+  font-size: 0.83rem;
+  color: var(--text-secondary);
+  margin: 0;
+  line-height: 1.45;
+}
+
+.visit-kpi-row {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+}
+
+.visit-kpi-label {
+  display: block;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.visit-kpi-val {
+  font-size: 1.05rem;
+  color: var(--text);
+}
+
+.visit-kpi-val.muted {
+  color: var(--text-secondary);
+}
+
+.visit-sublist {
+  margin: 2px 0 0;
+  padding-left: 16px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.visit-card-foot {
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+.visit-link {
+  font-size: 0.81rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.visit-link:hover {
+  text-decoration: underline;
+}
+
+.th-sub {
+  font-weight: 500;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* Comparativo Marketplaces */
+.mkt-date-pill {
+  font-size: 0.76rem;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.mkt-group-row td {
+  background: var(--surface-subtle);
+  font-weight: 700;
+  font-size: 0.8rem;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.mkt-price-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.mkt-cell-hot {
+  background: #fff8ee;
+  border: 1px solid #f0cfa0;
+  border-radius: var(--radius-sm);
+  padding: 6px 8px;
+}
+
+.badge.mkt-hot {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
 /* Footer */
 .site-footer {
   border-top: 1px solid var(--border);
@@ -885,7 +1056,8 @@ a {
 /* Responsive */
 @media (max-width: 960px) {
   .combo-grid,
-  .stores-layout {
+  .stores-layout,
+  .visit-cards-grid {
     grid-template-columns: 1fr;
   }
 
