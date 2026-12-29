@@ -299,8 +299,10 @@
       return true;
     });
 
-    // Ordenar
+    // Ordenar (mantendo ofertas com frete confirmado antes de ofertas sem cotação automática de frete)
     filtered.sort((a, b) => {
+      const confDiff = Number(Boolean(a.frete_a_confirmar)) - Number(Boolean(b.frete_a_confirmar));
+      if (confDiff !== 0) return confDiff;
       if (state.sortBy === "parcelado_frete") {
         return a.total_parcelado_com_frete - b.total_parcelado_com_frete;
       }
@@ -328,15 +330,16 @@
 
     container.innerHTML = filtered
       .map((of, idx) => {
-        const isWinner = idx === 0;
+        const isWinner = idx === 0 && !of.frete_a_confirmar;
         const isPicked = offerKey(of) === pickedKey;
         const prazoSuffix = of.data_entrega_br
           ? ` (até ${of.data_entrega_br}${of.prazo_entrega ? ` · ${of.prazo_entrega}` : ""})`
           : of.prazo_entrega
             ? ` (${of.prazo_entrega})`
             : "";
-        const freteTxt =
-          of.frete_1x === 0
+        const freteTxt = of.frete_a_confirmar
+          ? "Frete/prazo a confirmar no site"
+          : of.frete_1x === 0
             ? `Frete GRÁTIS${prazoSuffix}`
             : `Frete ${brl(of.frete_1x)}${prazoSuffix}`;
 
@@ -347,7 +350,9 @@
 
         const dataBadge = of.data_entrega_br
           ? `<span class="badge accent">Chega até ${esc(of.data_entrega_br.slice(0, 5))}</span>`
-          : "";
+          : of.frete_a_confirmar
+            ? `<span class="badge">Conferir frete/prazo no site</span>`
+            : "";
 
         const dims = of.dimensoes_evaporadora;
         const dimsBadge = dims
@@ -356,7 +361,7 @@
 
         const btuLabel =
           cat === "cassete_24k" && of.btus === 22000
-            ? `<span class="badge accent">22.000 BTUs (G-Línea)</span>`
+            ? `<span class="badge accent">22.000 BTUs</span>`
             : `<span class="badge">${of.btus.toLocaleString("pt-BR")} BTUs</span>`;
 
         const classeLabel =
@@ -369,7 +374,9 @@
           : `<span class="badge">Wi-Fi: ${esc(of.wifi_detalhe)}</span>`;
 
         const line2x = isSplit
-          ? `<div class="price-2x mono">2 un. c/ frete: ${brl(of.total_2x_pix_com_frete)} (${of.frete_2x === 0 ? "frete grátis" : `frete ${brl(of.frete_2x ?? of.frete_1x * 2)}`})</div>`
+          ? of.frete_a_confirmar
+            ? `<div class="price-2x mono">2 un. (sem frete): ${brl(of.total_2x_pix_com_frete)}</div>`
+            : `<div class="price-2x mono">2 un. c/ frete: ${brl(of.total_2x_pix_com_frete)} (${of.frete_2x === 0 ? "frete grátis" : `frete ${brl(of.frete_2x ?? of.frete_1x * 2)}`})</div>`
           : "";
 
         return `
@@ -394,7 +401,7 @@
                     ? `<span class="badge gyn">Loja Física Goiânia</span>`
                     : `<span class="badge">Online</span>`
                 }
-                ${of.frete_1x === 0 ? `<span class="badge free">Frete Grátis</span>` : ""}
+                ${!of.frete_a_confirmar && of.frete_1x === 0 ? `<span class="badge free">Frete Grátis</span>` : ""}
                 ${dataBadge}
                 ${dimsBadge}
                 ${retBadge}

@@ -22,7 +22,7 @@ from .config import (
     QUANTIDADES_COMBO,
 )
 from .notifier import brl, notificar_se_configurado
-from .stores import coletar_loja_vtex
+from .stores import coletar_loja
 
 logging.basicConfig(
     level=logging.INFO,
@@ -191,8 +191,8 @@ def executar_coleta(enviar_alertas: bool = False) -> Dict[str, Any]:
     todas_ofertas: List[Dict[str, Any]] = []
     resumos_lojas: List[Dict[str, Any]] = []
 
-    with ThreadPoolExecutor(max_workers=5) as pool:
-        futuros = {pool.submit(coletar_loja_vtex, loja): loja for loja in LOJAS}
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        futuros = {pool.submit(coletar_loja, loja): loja for loja in LOJAS}
         for fut in as_completed(futuros):
             loja = futuros[fut]
             try:
@@ -200,7 +200,7 @@ def executar_coleta(enviar_alertas: bool = False) -> Dict[str, Any]:
                 todas_ofertas.extend(ofertas)
                 resumos_lojas.append(resumo)
                 logger.info(
-                    "%-15s | varridos=%3d | elegíveis=%2d | c/ frete CEP=%2d",
+                    "%-16s | varridos=%3d | elegíveis=%2d | c/ frete/CEP=%2d",
                     loja.nome,
                     resumo["produtos_varridos"],
                     resumo["candidatos_elegiveis"],
@@ -236,9 +236,16 @@ def executar_coleta(enviar_alertas: bool = False) -> Dict[str, Any]:
         if cat in categorias:
             categorias[cat].append(of)
 
-    # Ordenar cada categoria pelo menor preço à vista (PIX) + frete CEP 74911-110
+    # Ordenar cada categoria pelo menor preço à vista (PIX) + frete confirmado até 15/01;
+    # ofertas sem cotação automática de frete (ex.: Leroy sem retirada) ficam após as com frete confirmado
     for cat, lista in categorias.items():
-        lista.sort(key=lambda x: (x["total_pix_com_frete"], x["total_parcelado_com_frete"]))
+        lista.sort(
+            key=lambda x: (
+                bool(x.get("frete_a_confirmar")),
+                x["total_pix_com_frete"],
+                x["total_parcelado_com_frete"],
+            )
+        )
 
     # Ordenar resumo de lojas colocando físicas em Goiânia primeiro
     resumos_lojas.sort(key=lambda r: (0 if r["loja_tipo"] == "fisica_goiania" else 1, -r["ofertas_com_frete_cep"], r["loja_nome"]))

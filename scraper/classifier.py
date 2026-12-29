@@ -7,7 +7,9 @@ import unicodedata
 from typing import Any, Dict, List, Optional, Tuple
 
 from .config import (
+    MARCAS_CASSETE,
     MARCAS_PERMITIDAS,
+    MARCAS_SPLITS,
     MAX_PROFUNDIDADE_CASSETE_CM,
     PRECO_MINIMO_CATEGORIA,
 )
@@ -177,9 +179,14 @@ def _extrair_specs_dict(produto: Dict[str, Any]) -> Dict[str, str]:
 
 
 def detectar_marca(produto: Dict[str, Any]) -> Optional[str]:
-    """Identifica se o produto pertence a uma das 4 marcas permitidas."""
+    """Identifica se o produto pertence a uma das marcas permitidas (inclui Carrier para Cassete)."""
     brand_raw = normalizar(produto.get("brand", ""))
     titulo = normalizar(produto.get("productName", ""))
+
+    # Se o produto menciona Carrier (ex.: Cassete 1 Via Carrier cadastrado como Springer Midea), priorizar Carrier
+    if re.search(r"\bcarrier\b", brand_raw) or re.search(r"\bcarrier\b", titulo):
+        return "Carrier"
+
     for marca in MARCAS_PERMITIDAS:
         m = marca.lower()
         if brand_raw == m or m in brand_raw.split():
@@ -371,7 +378,7 @@ def _detectar_classe_energetica(titulo_norm: str, specs: Dict[str, str], desc_no
     return "Não informada"
 
 
-# Dimensões oficiais de referência da evaporadora (em cm) para Cassete 1 Via das 4 marcas
+# Dimensões oficiais de referência da evaporadora (em cm) para Cassete 1 Via das 5 marcas
 # quando anúncios de marketplace omitem a ficha técnica na API VTEX.
 DIMENSOES_CASSETE_REFERENCIA: Dict[str, Dict[str, float]] = {
     "LG": {
@@ -380,6 +387,11 @@ DIMENSOES_CASSETE_REFERENCIA: Dict[str, Dict[str, float]] = {
         "largura_cm": 118.0,
     },
     "Midea": {
+        "rebaixo_forro_cm": 13.0,
+        "profundidade_horizontal_cm": 45.0,
+        "largura_cm": 118.0,
+    },
+    "Carrier": {
         "rebaixo_forro_cm": 13.0,
         "profundidade_horizontal_cm": 45.0,
         "largura_cm": 118.0,
@@ -536,11 +548,13 @@ def classificar_produto(produto: Dict[str, Any], sku_name: str = "") -> Optional
     dimensoes_evaporadora: Optional[Dict[str, Any]] = None
 
     if eh_cassete:
+        if marca not in MARCAS_CASSETE:
+            return None
         if btus == 18000:
             categoria = "cassete_18k"
         elif btus in (22000, 24000):
-            # 22.000 BTUs entra apenas para Gree (linha G-Línea 1 Via não tem 24k, usa 22k)
-            if btus == 22000 and marca != "Gree":
+            # 22.000 BTUs entra para Gree (G-Línea 1 Via) e Carrier (40KVQOA22C5)
+            if btus == 22000 and marca not in ("Gree", "Carrier"):
                 return None
             categoria = "cassete_24k"
         else:
@@ -549,8 +563,10 @@ def classificar_produto(produto: Dict[str, Any], sku_name: str = "") -> Optional
         dimensoes_evaporadora = extrair_dimensoes_cassete(specs, desc_norm, marca)
         if dimensoes_evaporadora and not dimensoes_evaporadora["atende_rebaixo_30cm"]:
             return None
-        # No Cassete 1 Via, aceita Frio e Quente/Frio (pois LG/Samsung costumam ser Q/F)
+        # No Cassete 1 Via, aceita Frio e Quente/Frio (pois LG/Samsung/Carrier costumam ter Q/F)
     else:
+        if marca not in MARCAS_SPLITS:
+            return None
         # Não pode ser cassete de outro tipo (ex.: cassete genérico sem 1 via)
         if "cassete" in titulo_norm or "k7" in titulo_norm:
             return None

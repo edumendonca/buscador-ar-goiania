@@ -146,6 +146,30 @@ class TestClassifier(unittest.TestCase):
         # 13 dias úteis passa do limite -> 18/01/2027
         self.assertEqual(calcular_data_entrega("13bd", data_base=base), date(2027, 1, 18))
 
+    def test_carrier_aceito_no_cassete_e_rejeitado_no_split(self):
+        cassete_carrier_18 = {
+            "brand": "Springer Midea",
+            "productName": "Ar Condicionado Split Cassete 1 Via Inverter Carrier 18000 BTU/h Frio 220V",
+        }
+        cassete_carrier_24 = {
+            "brand": "Carrier",
+            "productName": "Ar Condicionado Split Cassete 1 Via Carrier 24000 BTUs Quente e Frio Inverter 220V",
+        }
+        split_carrier_9 = {
+            "brand": "Carrier",
+            "productName": "Ar Condicionado Split Inverter Carrier 9000 BTUs Frio Wi-Fi 220V",
+            "Classificação Energética": ["A"],
+        }
+        res_18 = classificar_produto(cassete_carrier_18)
+        res_24 = classificar_produto(cassete_carrier_24)
+        self.assertIsNotNone(res_18)
+        self.assertEqual(res_18["marca"], "Carrier")
+        self.assertEqual(res_18["categoria"], "cassete_18k")
+        self.assertIsNotNone(res_24)
+        self.assertEqual(res_24["marca"], "Carrier")
+        self.assertEqual(res_24["categoria"], "cassete_24k")
+        self.assertIsNone(classificar_produto(split_carrier_9))
+
 
 if __name__ == "__main__":
     unittest.main()

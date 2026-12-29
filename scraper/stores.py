@@ -17,7 +17,9 @@ from .config import (
     CEP_DESTINO,
     DATA_LIMITE_ENTREGA,
     FERIADOS_NACIONAIS,
+    LEROY_MERLIN_PRODUCT_IDS,
     LojaConfig,
+    TERMOS_BUSCA_DUFRIO,
     TERMOS_BUSCA_VTEX,
 )
 
@@ -447,3 +449,552 @@ def coletar_loja_vtex(loja: LojaConfig) -> Tuple[List[Dict[str, Any]], Dict[str,
         "status": "ok" if produtos_brutos or erros_busca == 0 else "erro",
     }
     return ofertas_finais, resumo_loja
+
+
+def _prazo_texto_para_codigo(texto_prazo: str) -> str:
+    """Converte texto em português ('8 dias úteis', '3 dias') para código ('8bd', '3d')."""
+    if not texto_prazo:
+        return ""
+    t = str(texto_prazo).lower().strip()
+    m = re.search(r"(\d+)\s*dia", t)
+    if not m:
+        return ""
+    qtd = m.group(1)
+    if "util" in t or "útil" in t or "uteis" in t or "úteis" in t:
+        return f"{qtd}bd"
+    return f"{qtd}d"
+
+
+def _simular_frete_dufrio(
+    session: requests.Session,
+    produto_id: int,
+    quantidade: int = 1,
+    cep: str = CEP_DESTINO,
+    data_limite: Optional[date] = DATA_LIMITE_ENTREGA,
+) -> Optional[Dict[str, Any]]:
+    """Simula frete e prazo reais na API Wap.store da Dufrio para o CEP informado."""
+    url = "https://www.dufrio.com.br/api/v2/front/shipment/product"
+    payload = {
+        "idProduto": int(produto_id),
+        "idAtributoValor": 0,
+        "cep": cep,
+        "quantidade": int(quantidade),
+    }
+    try:
+        resp = session.post(url, json=payload, timeout=12)
+        if resp.status_code >= 400:
+            return None
+        data = resp.json()
+    except Exception as exc:
+        logger.debug("Erro frete Dufrio id=%s: %s", produto_id, exc)
+        return None
+
+    fretes = data.get("fretes") or []
+    if not fretes:
+        return {"disponivel_cep": False}
+
+    hoje_brt = datetime.now(BRT).date()
+    aplicar_limite = data_limite is not None and hoje_brt <= data_limite
+
+    entregas_validas = []
+    retiradas_validas = []
+    for f in fretes:
+        cod_prazo = _prazo_texto_para_codigo(f.get("prazo") or "")
+        dt = calcular_data_entrega(cod_prazo, data_base=hoje_brt) if cod_prazo else None
+        if aplicar_limite and (dt is None or dt > data_limite):
+            continue
+        tipo_f = (f.get("tipo") or "").lower()
+        label_f = (f.get("label") or "").lower()
+        if "retir" in tipo_f or "retir" in label_f:
+            if any(w in label_f for w in ("goiania", "goiânia", "aparecida")):
+                retiradas_validas.append((f, dt))
+        else:
+            entregas_validas.append((f, dt))
+
+    melhor_entrega, data_entrega = (
+        min(entregas_validas, key=lambda x: float(x[0].get("valor", 10**9)))
+        if entregas_validas
+        else (None, None)
+    )
+    melhor_retirada, data_retirada = (
+        min(retiradas_validas, key=lambda x: float(x[0].get("valor", 10**9)))
+        if retiradas_validas
+        else (None, None)
+    )
+
+    if not melhor_entrega and not melhor_retirada:
+        return {"disponivel_cep": False, "motivo_bloqueio": "prazo_excedido"}
+
+    frete_entrega = round(float(melhor_entrega.get("valor", 0.0)), 2) if melhor_entrega else None
+    prazo_entrega = melhor_entrega.get("prazo") if melhor_entrega else None
+
+    retirada_info = None
+    if melhor_retirada:
+        retirada_info = {
+            "disponivel": True,
+            "nome_loja": melhor_retirada.get("label") or "Dufrio Goiânia",
+            "preco": round(float(melhor_retirada.get("valor", 0.0)), 2),
+            "prazo": melhor_retirada.get("prazo") or "A confirmar",
+            "data_estimada_iso": data_retirada.isoformat() if data_retirada else None,
+            "data_estimada_br": data_retirada.strftime("%d/%m/%Y") if data_retirada else None,
+        }
+
+    frete_efetivo = frete_entrega if frete_entrega is not None else retirada_info["preco"]
+    data_efetiva = data_entrega if data_entrega is not None else data_retirada
+
+    return {
+        "disponivel_cep": True,
+        "frete_entrega": frete_entrega,
+        "prazo_entrega": prazo_entrega,
+        "data_entrega_iso": data_efetiva.isoformat() if data_efetiva else None,
+        "data_entrega_br": data_efetiva.strftime("%d/%m/%Y") if data_efetiva else None,
+        "retirada_goiania": retirada_info,
+        "frete_efetivo": frete_efetivo,
+        "modo_frete": "entrega" if frete_entrega is not None else "retirada_goiania",
+    }
+
+
+def coletar_loja_dufrio(loja: LojaConfig) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """Coleta catálogo, ficha técnica e frete real CEP 74911-110 na API Wap.store da Dufrio."""
+    session = requests.Session()
+    session.headers.update({**HEADERS_PADRAO, "app-token": "wapstore"})
+
+    produtos_brutos: Dict[str, Dict[str, Any]] = {}
+    erros = 0
+
+    # 1. Listagem de categorias principais (Split Inverter e Cassete)
+    for cat_url in ("/ar-condicionado/ar-condicionado-split-cassete", "/ar-condicionado/ar-condicionado-split-inverter"):
+        for offset in (0, 48):
+            try:
+                r = session.get(
+                    f"{loja.base_url}/api/v2/front/url/product/listing/category",
+                    params={"url": cat_url, "offset": offset, "limit": 48},
+                    timeout=12,
+                )
+                if r.status_code != 200:
+                    break
+                lista = (r.json().get("conteudo") or {}).get("produtos") or []
+                for p in lista:
+                    pid = str(p.get("id") or "")
+                    if pid and pid not in produtos_brutos:
+                        produtos_brutos[pid] = p
+                if len(lista) < 48:
+                    break
+            except Exception as exc:
+                erros += 1
+                logger.debug("Erro cat Dufrio %s: %s", cat_url, exc)
+                break
+
+    # 2. Buscas direcionadas por termos
+    for termo in TERMOS_BUSCA_DUFRIO:
+        try:
+            r = session.get(
+                f"{loja.base_url}/api/v2/front/url/product/listing/search",
+                params={"busca": termo, "offset": 0, "limit": 36},
+                timeout=12,
+            )
+            if r.status_code != 200:
+                continue
+            lista = (r.json().get("conteudo") or {}).get("produtos") or []
+            for p in lista:
+                pid = str(p.get("id") or "")
+                if pid and pid not in produtos_brutos:
+                    produtos_brutos[pid] = p
+        except Exception as exc:
+            erros += 1
+            logger.debug("Erro busca Dufrio %s: %s", termo, exc)
+
+    # Pré-filtrar produtos em estoque e elegíveis
+    candidatos: List[Dict[str, Any]] = []
+    for p in produtos_brutos.values():
+        if not p.get("estoque") or int(p.get("estoque") or 0) <= 0:
+            # Em alguns retornos de listagem estoque pode ser boolean ou int > 0
+            if p.get("status") != "disponivel" and not p.get("precos", {}).get("por"):
+                continue
+        precos_raw = p.get("precos") or {}
+        preco_por = float(precos_raw.get("por") or 0.0)
+        preco_vista = float(precos_raw.get("vista") or preco_por)
+        if preco_vista <= 0:
+            continue
+
+        marca_raw = (p.get("marca") or {}).get("nome") or ""
+        titulo = (p.get("nome") or "").strip()
+
+        # Montar dict compatível com classificar_produto
+        prod_norm: Dict[str, Any] = {
+            "productName": titulo,
+            "brand": marca_raw,
+            "description": "",
+        }
+        # Se for potencial candidato das marcas permitidas, buscar detalhe para specs/dimensões exatas
+        if not any(m in f"{marca_raw} {titulo}".lower() for m in ("gree", "lg", "midea", "samsung", "carrier")):
+            continue
+
+        # Pré-classificação rápida antes de buscar detalhe
+        meta = classificar_produto(prod_norm)
+        if not meta:
+            # Buscar detalhe apenas se puder ser Split 9k/12k ou Cassete 1 Via que omitiu Wi-Fi/Classe A no título
+            if not any(b in titulo for b in ("9000", "9.000", "12000", "12.000", "18000", "18.000", "22000", "22.000", "24000", "24.000")):
+                continue
+
+        candidatos.append(
+            {
+                "raw": p,
+                "prod_norm": prod_norm,
+                "preco_por": preco_por,
+                "preco_vista": preco_vista,
+                "preco_de": float(precos_raw.get("de") or preco_por),
+                "parcelamento": precos_raw.get("parcelamento") or [],
+            }
+        )
+
+    ofertas_finais: List[Dict[str, Any]] = []
+
+    def _processar_dufrio(item_cand: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        p = item_cand["raw"]
+        prod_norm = dict(item_cand["prod_norm"])
+        url_full = p.get("url") or ""
+        path_rel = url_full.replace(loja.base_url, "") if url_full.startswith(loja.base_url) else url_full
+
+        # Buscar detalhe para ficha técnica (Wi-Fi, Procel A, dimensões do Cassete)
+        if path_rel:
+            try:
+                rd = session.get(
+                    f"{loja.base_url}/api/v2/front/url/product/detail",
+                    params={"url": path_rel},
+                    timeout=10,
+                )
+                if rd.status_code == 200:
+                    cont = rd.json().get("conteudo") or {}
+                    if cont.get("estoque") == 0 and not cont.get("estoqueArmazem"):
+                        return None
+                    for grupo in cont.get("caracteristicas") or cont.get("atributos") or []:
+                        for it in grupo.get("itens") or []:
+                            lbl = it.get("label")
+                            val = it.get("valor")
+                            if lbl and val:
+                                prod_norm[str(lbl)] = [str(val)]
+                    descs = cont.get("descricoes") or {}
+                    if isinstance(descs, dict):
+                        prod_norm["description"] = " ".join(str(v) for v in descs.values() if v)
+            except Exception:
+                pass
+
+        meta = classificar_produto(prod_norm)
+        if not meta:
+            return None
+
+        preco_pix = round(item_cand["preco_vista"], 2)
+        if preco_pix < meta["preco_minimo_sanidade"]:
+            return None
+
+        # Simular frete real CEP 74911-110 (com limite até 15/01/2027)
+        sim = _simular_frete_dufrio(session, p["id"], quantidade=1)
+        if not sim or not sim.get("disponivel_cep"):
+            return None
+
+        frete_1x = sim["frete_efetivo"]
+        frete_2x = None
+        if meta["categoria"] in ("split_9k", "split_12k"):
+            sim2 = _simular_frete_dufrio(session, p["id"], quantidade=2)
+            if sim2 and sim2.get("disponivel_cep"):
+                frete_2x = sim2["frete_efetivo"]
+
+        # Melhor parcelamento sem juros (taxa <= 0)
+        sem_juros = [
+            x
+            for x in item_cand["parcelamento"]
+            if float(x.get("taxa", 1)) <= 0 and int(x.get("parcelas", 0)) >= 1
+        ]
+        if sem_juros:
+            melhor_p = max(sem_juros, key=lambda x: int(x.get("parcelas", 0)))
+            max_parc = int(melhor_p["parcelas"])
+            val_parc = round(float(melhor_p["valorParcela"]), 2)
+            preco_parc = round(float(melhor_p["valorTotal"]), 2)
+        else:
+            max_parc = 1
+            val_parc = round(item_cand["preco_por"], 2)
+            preco_parc = round(item_cand["preco_por"], 2)
+
+        desc_pct = (
+            round((1.0 - preco_pix / preco_parc) * 100.0, 1)
+            if preco_parc > 0 and preco_pix < preco_parc
+            else 0.0
+        )
+
+        # Extrair imagem
+        midias = p.get("midias") or {}
+        imagens = midias.get("imagens") or p.get("imagens") or []
+        img_url = ""
+        if isinstance(imagens, list) and imagens:
+            img0 = imagens[0]
+            img_url = img0.get("arquivos", {}).get("media") or img0.get("url") or img0.get("src") or "" if isinstance(img0, dict) else str(img0)
+
+        retirada = sim.get("retirada_goiania")
+        total_pix_1x = round(preco_pix + frete_1x, 2)
+        total_parc_1x = round(preco_parc + frete_1x, 2)
+
+        oferta = {k: v for k, v in meta.items() if k != "preco_minimo_sanidade"}
+        oferta.update(
+            {
+                "loja_id": loja.id,
+                "loja_nome": loja.nome,
+                "loja_base_nome": loja.nome,
+                "loja_tipo": loja.tipo,
+                "loja_cidade": loja.cidade_loja,
+                "produto_id": str(p.get("id")),
+                "sku_id": str(p.get("sku") or p.get("id")),
+                "seller_id": "1",
+                "seller_nome": loja.nome,
+                "titulo": (p.get("nome") or "").strip(),
+                "modelo_ref": str(p.get("mpn") or p.get("sku") or ""),
+                "link": url_full if url_full.startswith("http") else f"{loja.base_url}{url_full}",
+                "imagem": img_url,
+                "preco_pix": preco_pix,
+                "preco_parcelado": preco_parc,
+                "preco_lista": round(item_cand["preco_de"], 2),
+                "max_parcelas_sem_juros": max_parc,
+                "valor_parcela_sem_juros": val_parc,
+                "desconto_pix_pct": desc_pct,
+                "frete_entrega": sim.get("frete_entrega"),
+                "prazo_entrega": sim.get("prazo_entrega"),
+                "data_entrega_iso": sim.get("data_entrega_iso"),
+                "data_entrega_br": sim.get("data_entrega_br"),
+                "frete_1x": frete_1x,
+                "frete_2x": frete_2x,
+                "modo_frete": sim.get("modo_frete"),
+                "retirada_goiania": retirada,
+                "total_pix_com_frete": total_pix_1x,
+                "total_parcelado_com_frete": total_parc_1x,
+                "total_pix_retirada": round(preco_pix + retirada["preco"], 2) if retirada else None,
+                "total_2x_pix_com_frete": (
+                    round(preco_pix * 2 + frete_2x, 2)
+                    if frete_2x is not None
+                    else round(total_pix_1x * 2, 2)
+                ),
+            }
+        )
+        return oferta
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        futs = [pool.submit(_processar_dufrio, c) for c in candidatos]
+        for fut in as_completed(futs):
+            try:
+                res = fut.result()
+                if res:
+                    ofertas_finais.append(res)
+            except Exception as exc:
+                logger.debug("Erro processando Dufrio: %s", exc)
+
+    resumo = {
+        "loja_id": loja.id,
+        "loja_nome": loja.nome,
+        "loja_tipo": loja.tipo,
+        "cidade": loja.cidade_loja,
+        "observacao": loja.observacao,
+        "url": loja.base_url,
+        "produtos_varridos": len(produtos_brutos),
+        "candidatos_elegiveis": len(candidatos),
+        "ofertas_com_frete_cep": len(ofertas_finais),
+        "status": "ok" if produtos_brutos or erros == 0 else "erro",
+    }
+    return ofertas_finais, resumo
+
+
+def coletar_loja_leroy(loja: LojaConfig) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """
+    Coleta preços e disponibilidade na região Goiânia (X-Region: goiania) via API /api/v3/
+    da Leroy Merlin, identificando Clique e Retire gratuito na loja de Goiânia (Av. Goiás Norte).
+    """
+    session = requests.Session()
+    session.headers.update({**HEADERS_PADRAO, "X-Region": "goiania"})
+
+    ofertas_finais: List[Dict[str, Any]] = []
+    varridos = 0
+    elegiveis = 0
+    hoje_brt = datetime.now(BRT).date()
+
+    def _processar_lm(pid: int) -> Optional[Dict[str, Any]]:
+        nonlocal varridos, elegiveis
+        try:
+            rp = session.get(f"{loja.base_url}/api/v3/products/{pid}", timeout=10)
+            if rp.status_code != 200:
+                return None
+            varridos += 1
+            prod = (rp.json().get("data") or {}).get("product") or {}
+            if not prod.get("isAvailableOnEcommerce"):
+                return None
+
+            rs = session.get(f"{loja.base_url}/api/v3/products/{pid}/sellers", timeout=10)
+            if rs.status_code != 200:
+                return None
+            sellers = rs.json().get("data") or []
+            if not sellers:
+                return None
+
+            # Converter characteristics da Leroy para formato VTEX usado por classificar_produto
+            prod_norm: Dict[str, Any] = {
+                "productName": prod.get("name") or "",
+                "brand": prod.get("brand") or "",
+                "description": prod.get("description") or prod.get("fullDescription") or "",
+            }
+            for ch in prod.get("characteristics") or []:
+                cname = ch.get("name")
+                cval = ch.get("value")
+                if cname and cval:
+                    prod_norm[str(cname)] = [str(cval)]
+
+            meta = classificar_produto(prod_norm)
+            if not meta:
+                return None
+            elegiveis += 1
+
+            # Escolher melhor seller disponível (priorizando menor preço à vista)
+            melhor_sel = None
+            menor_pix = float("inf")
+            for sel in sellers:
+                scopes = sel.get("ecommerceScopes") or {}
+                if not scopes.get("canPurchase"):
+                    continue
+                pr = sel.get("pricing") or {}
+                to_val = (pr.get("price") or {}).get("to")
+                if to_val is None:
+                    continue
+                pix_val = float(to_val)
+                if pix_val >= meta["preco_minimo_sanidade"] and pix_val < menor_pix:
+                    menor_pix = pix_val
+                    melhor_sel = sel
+
+            if not melhor_sel:
+                return None
+
+            pr = melhor_sel.get("pricing") or {}
+            inst = pr.get("installment") or {}
+            preco_pix = round(float((pr.get("price") or {}).get("to")), 2)
+            preco_parc = round(float(inst.get("totalValue") or (pr.get("price") or {}).get("from") or preco_pix), 2)
+            max_parc = int(inst.get("quantity") or 1)
+            val_parc = round(float(inst.get("value") or (preco_parc / max(max_parc, 1))), 2)
+            desc_pct = (
+                round((1.0 - preco_pix / preco_parc) * 100.0, 1)
+                if preco_parc > 0 and preco_pix < preco_parc
+                else 0.0
+            )
+
+            shop = melhor_sel.get("shop") or {}
+            shop_id = str(shop.get("id") or "")
+            shop_nome = (shop.get("name") or loja.nome).strip()
+            eh_1p = shop_id == "leroy" or "leroy" in shop_nome.lower()
+            can_pickup = bool((melhor_sel.get("ecommerceScopes") or {}).get("canPickupInStore"))
+            is_free_ship = bool(melhor_sel.get("isFreeShipping"))
+
+            retirada = None
+            frete_1x = 0.0
+            frete_a_confirmar = False
+            prazo_txt = "Consultar no site"
+            data_ent_iso = None
+            data_ent_br = None
+
+            if can_pickup:
+                dt_ret = calcular_data_entrega("1bd", data_base=hoje_brt)
+                retirada = {
+                    "disponivel": True,
+                    "nome_loja": "Leroy Merlin Goiânia (Av. Goiás Norte)",
+                    "preco": 0.0,
+                    "prazo": "Clique e Retire (1 dia útil)",
+                    "data_estimada_iso": dt_ret.isoformat() if dt_ret else None,
+                    "data_estimada_br": dt_ret.strftime("%d/%m/%Y") if dt_ret else None,
+                }
+                prazo_txt = "Retira em Goiânia (1 dia útil)"
+                data_ent_iso = dt_ret.isoformat() if dt_ret else None
+                data_ent_br = dt_ret.strftime("%d/%m/%Y") if dt_ret else None
+            elif is_free_ship:
+                prazo_txt = "Frete Grátis (confirmar prazo no site)"
+                frete_a_confirmar = False
+            else:
+                # API pública /api/v3/ da Leroy não retorna cotação de frete sem carrinho:
+                # sinalizar explicitamente no painel para o usuário conferir frete/prazo no site.
+                frete_a_confirmar = True
+                prazo_txt = "Frete/prazo a confirmar no site"
+
+            medias = prod.get("medias") or prod.get("visualMedias") or []
+            img_url = ""
+            if isinstance(medias, list) and medias:
+                m0 = medias[0]
+                img_url = m0.get("url") or m0.get("src") or "" if isinstance(m0, dict) else str(m0)
+
+            tipo_efetivo = "fisica_goiania" if (eh_1p or can_pickup) else "online"
+            loja_exib = "Leroy Merlin" if eh_1p else f"Leroy Merlin (via {shop_nome})"
+            cidade_exib = "Goiânia - GO (Av. Goiás Norte)" if (eh_1p or can_pickup) else "Marketplace Leroy Merlin"
+
+            oferta = {k: v for k, v in meta.items() if k != "preco_minimo_sanidade"}
+            oferta.update(
+                {
+                    "loja_id": loja.id,
+                    "loja_nome": loja_exib,
+                    "loja_base_nome": loja.nome,
+                    "loja_tipo": tipo_efetivo,
+                    "loja_cidade": cidade_exib,
+                    "produto_id": str(pid),
+                    "sku_id": str(pid),
+                    "seller_id": shop_id or "leroy",
+                    "seller_nome": shop_nome,
+                    "titulo": (prod.get("name") or "").strip(),
+                    "modelo_ref": str(prod.get("publicId") or pid),
+                    "link": prod.get("url") or f"{loja.base_url}/p/{pid}",
+                    "imagem": img_url,
+                    "preco_pix": preco_pix,
+                    "preco_parcelado": preco_parc,
+                    "preco_lista": preco_parc,
+                    "max_parcelas_sem_juros": max_parc,
+                    "valor_parcela_sem_juros": val_parc,
+                    "desconto_pix_pct": desc_pct,
+                    "frete_entrega": None if frete_a_confirmar else 0.0,
+                    "prazo_entrega": prazo_txt,
+                    "data_entrega_iso": data_ent_iso,
+                    "data_entrega_br": data_ent_br,
+                    "frete_1x": frete_1x,
+                    "frete_2x": 0.0 if not frete_a_confirmar else None,
+                    "frete_a_confirmar": frete_a_confirmar,
+                    "modo_frete": "retirada_goiania" if can_pickup else ("entrega" if is_free_ship else "confirmar_site"),
+                    "retirada_goiania": retirada,
+                    "total_pix_com_frete": preco_pix,
+                    "total_parcelado_com_frete": preco_parc,
+                    "total_pix_retirada": preco_pix if retirada else None,
+                    "total_2x_pix_com_frete": round(preco_pix * 2, 2),
+                }
+            )
+            return oferta
+        except Exception as exc:
+            logger.debug("Erro Leroy Merlin pid=%s: %s", pid, exc)
+            return None
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        futs = [pool.submit(_processar_lm, pid) for pid in LEROY_MERLIN_PRODUCT_IDS]
+        for fut in as_completed(futs):
+            res = fut.result()
+            if res:
+                ofertas_finais.append(res)
+
+    resumo = {
+        "loja_id": loja.id,
+        "loja_nome": loja.nome,
+        "loja_tipo": loja.tipo,
+        "cidade": loja.cidade_loja,
+        "observacao": loja.observacao,
+        "url": loja.base_url,
+        "produtos_varridos": varridos,
+        "candidatos_elegiveis": elegiveis,
+        "ofertas_com_frete_cep": len(ofertas_finais),
+        "status": "ok" if varridos > 0 else "erro",
+    }
+    return ofertas_finais, resumo
+
+
+def coletar_loja(loja: LojaConfig) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """Despacha a coleta conforme a plataforma da loja configurada."""
+    if loja.plataforma == "dufrio":
+        return coletar_loja_dufrio(loja)
+    if loja.plataforma == "leroy":
+        return coletar_loja_leroy(loja)
+    return coletar_loja_vtex(loja)
+
