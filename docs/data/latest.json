@@ -18,8 +18,8 @@
     "cassete": "Cassete 1 Via · Inverter · 18.000 vs 24.000 BTUs (incl. Gree 22.000 BTUs) · Rebaixo no forro ≤ 30 cm",
     "ordenacao_padrao": "Menor preço à vista (PIX) + frete para CEP 74911-110"
   },
-  "atualizado_utc": "2026-12-29T14:08:54Z",
-  "atualizado_brt": "29/12/2026 às 11:08 (Brasília)",
+  "atualizado_utc": "2026-12-29T14:31:54Z",
+  "atualizado_brt": "29/12/2026 às 11:31 (Brasília)",
   "total_ofertas": 167,
   "categorias": {
     "split_9k": [
@@ -2748,6 +2748,50 @@
         "total_2x_pix_com_frete": 4797.0
       },
       {
+        "loja_id": "climario",
+        "loja_nome": "Clima Rio",
+        "loja_base_nome": "Clima Rio",
+        "loja_tipo": "online",
+        "loja_cidade": "Online (Entrega Brasil)",
+        "produto_id": "51979",
+        "sku_id": "51979",
+        "seller_id": "1",
+        "seller_nome": "Clima Rio",
+        "titulo": "Ar Condicionado Split Hi Wall WindFree AI Pro Samsung Inverter 12.000 Btus Frio 220v R-32",
+        "modelo_ref": "51979",
+        "link": "https://www.climario.com.br/ar-condicionado-split-hi-wall-windfree-ai-pro-samsung-inverter-12-000-btus-frio-220v-r-32/p",
+        "imagem": "https://climario.vteximg.com.br/arquivos/ids/208058/arcond12.jpg?v=639244977170800000",
+        "categoria": "split_12k",
+        "marca": "Samsung",
+        "btus": 12000,
+        "inverter": true,
+        "classe_energetica": "A",
+        "wifi": true,
+        "wifi_detalhe": "Integrado",
+        "voltagem": "220V",
+        "ciclo": "Frio",
+        "cassete_1_via": false,
+        "dimensoes_evaporadora": null,
+        "preco_pix": 2345.9,
+        "preco_parcelado": 2665.8,
+        "preco_lista": 3029.31,
+        "max_parcelas_sem_juros": 10,
+        "valor_parcela_sem_juros": 266.58,
+        "desconto_pix_pct": 12.0,
+        "frete_entrega": 206.76,
+        "prazo_entrega": "9 dias úteis",
+        "data_entrega_iso": "2027-01-12",
+        "data_entrega_br": "12/01/2027",
+        "frete_1x": 206.76,
+        "frete_2x": 247.42,
+        "modo_frete": "entrega",
+        "retirada_goiania": null,
+        "total_pix_com_frete": 2552.66,
+        "total_parcelado_com_frete": 2872.56,
+        "total_pix_retirada": null,
+        "total_2x_pix_com_frete": 4939.22
+      },
+      {
         "categoria": "split_12k",
         "marca": "Midea",
         "btus": 12000,
@@ -2878,50 +2922,6 @@
         "total_parcelado_com_frete": 2786.88,
         "total_pix_retirada": null,
         "total_2x_pix_com_frete": 5067.3
-      },
-      {
-        "loja_id": "climario",
-        "loja_nome": "Clima Rio",
-        "loja_base_nome": "Clima Rio",
-        "loja_tipo": "online",
-        "loja_cidade": "Online (Entrega Brasil)",
-        "produto_id": "51979",
-        "sku_id": "51979",
-        "seller_id": "1",
-        "seller_nome": "Clima Rio",
-        "titulo": "Ar Condicionado Split Hi Wall WindFree AI Pro Samsung Inverter 12.000 Btus Frio 220v R-32",
-        "modelo_ref": "51979",
-        "link": "https://www.climario.com.br/ar-condicionado-split-hi-wall-windfree-ai-pro-samsung-inverter-12-000-btus-frio-220v-r-32/p",
-        "imagem": "https://climario.vteximg.com.br/arquivos/ids/208058/arcond12.jpg?v=639244977170800000",
-        "categoria": "split_12k",
-        "marca": "Samsung",
-        "btus": 12000,
-        "inverter": true,
-        "classe_energetica": "A",
-        "wifi": true,
-        "wifi_detalhe": "Integrado",
-        "voltagem": "220V",
-        "ciclo": "Frio",
-        "cassete_1_via": false,
-        "dimensoes_evaporadora": null,
-        "preco_pix": 2419.9,
-        "preco_parcelado": 2749.89,
-        "preco_lista": 3124.87,
-        "max_parcelas_sem_juros": 10,
-        "valor_parcela_sem_juros": 274.98,
-        "desconto_pix_pct": 12.0,
-        "frete_entrega": 206.76,
-        "prazo_entrega": "9 dias úteis",
-        "data_entrega_iso": "2027-01-12",
-        "data_entrega_br": "12/01/2027",
-        "frete_1x": 206.76,
-        "frete_2x": 247.42,
-        "modo_frete": "entrega",
-        "retirada_goiania": null,
-        "total_pix_com_frete": 2626.66,
-        "total_parcelado_com_frete": 2956.65,
-        "total_pix_retirada": null,
-        "total_2x_pix_com_frete": 5087.22
       },
       {
         "loja_id": "webcontinental",
@@ -8619,6 +8619,85 @@
     "com_cassete_18k_parcelado": 15358.76,
     "com_cassete_24k_parcelado": 17041.36
   },
+  "recordes_historicos": {
+    "tem_novo_recorde": false,
+    "novos_recordes": [],
+    "total_coletas_anteriores": 2,
+    "itens": {
+      "split_9k": {
+        "preco_atual": 2007.87,
+        "menor_anterior": 2007.87,
+        "data_menor_anterior": "29/12/2026 às 10:45 (Brasília)",
+        "menor_historico": 2007.87,
+        "data_menor_historico": "29/12/2026 às 10:45 (Brasília)",
+        "novo_recorde": false,
+        "no_menor_historico": true,
+        "diferenca_vs_anterior": 0.0,
+        "diferenca_pct": 0.0,
+        "status": "igual_recorde"
+      },
+      "split_12k": {
+        "preco_atual": 2279.05,
+        "menor_anterior": 2279.05,
+        "data_menor_anterior": "29/12/2026 às 10:45 (Brasília)",
+        "menor_historico": 2279.05,
+        "data_menor_historico": "29/12/2026 às 10:45 (Brasília)",
+        "novo_recorde": false,
+        "no_menor_historico": true,
+        "diferenca_vs_anterior": 0.0,
+        "diferenca_pct": 0.0,
+        "status": "igual_recorde"
+      },
+      "cassete_18k": {
+        "preco_atual": 5862.38,
+        "menor_anterior": 5862.38,
+        "data_menor_anterior": "29/12/2026 às 10:45 (Brasília)",
+        "menor_historico": 5862.38,
+        "data_menor_historico": "29/12/2026 às 10:45 (Brasília)",
+        "novo_recorde": false,
+        "no_menor_historico": true,
+        "diferenca_vs_anterior": 0.0,
+        "diferenca_pct": 0.0,
+        "status": "igual_recorde"
+      },
+      "cassete_24k": {
+        "preco_atual": 7547.04,
+        "menor_anterior": 7547.04,
+        "data_menor_anterior": "29/12/2026 às 10:45 (Brasília)",
+        "menor_historico": 7547.04,
+        "data_menor_historico": "29/12/2026 às 10:45 (Brasília)",
+        "novo_recorde": false,
+        "no_menor_historico": true,
+        "diferenca_vs_anterior": 0.0,
+        "diferenca_pct": 0.0,
+        "status": "igual_recorde"
+      },
+      "combo_18k": {
+        "preco_atual": 14436.22,
+        "menor_anterior": 14436.22,
+        "data_menor_anterior": "29/12/2026 às 10:45 (Brasília)",
+        "menor_historico": 14436.22,
+        "data_menor_historico": "29/12/2026 às 10:45 (Brasília)",
+        "novo_recorde": false,
+        "no_menor_historico": true,
+        "diferenca_vs_anterior": 0.0,
+        "diferenca_pct": 0.0,
+        "status": "igual_recorde"
+      },
+      "combo_24k": {
+        "preco_atual": 16120.88,
+        "menor_anterior": 16120.88,
+        "data_menor_anterior": "29/12/2026 às 10:45 (Brasília)",
+        "menor_historico": 16120.88,
+        "data_menor_historico": "29/12/2026 às 10:45 (Brasília)",
+        "novo_recorde": false,
+        "no_menor_historico": true,
+        "diferenca_vs_anterior": 0.0,
+        "diferenca_pct": 0.0,
+        "status": "igual_recorde"
+      }
+    }
+  },
   "lojas_monitoradas": [
     {
       "loja_id": "fastshop",
@@ -8627,7 +8706,7 @@
       "cidade": "Goiânia - GO (Flamboyant)",
       "observacao": "Loja física no Shopping Flamboyant em Goiânia + marketplace nacional",
       "url": "https://site.fastshop.com.br",
-      "produtos_varridos": 273,
+      "produtos_varridos": 272,
       "candidatos_elegiveis": 53,
       "ofertas_com_frete_cep": 36,
       "status": "ok"
@@ -8639,7 +8718,7 @@
       "cidade": "Goiânia - GO + Online",
       "observacao": "Especialista em climatização com filial física em Goiânia e cálculo exato de frete/prazo para 74911-110",
       "url": "https://www.dufrio.com.br",
-      "produtos_varridos": 211,
+      "produtos_varridos": 209,
       "candidatos_elegiveis": 107,
       "ofertas_com_frete_cep": 19,
       "status": "ok"
@@ -8711,7 +8790,7 @@
       "cidade": "Online (Entrega Brasil)",
       "observacao": "Especialista em climatização com estoque amplo das marcas",
       "url": "https://www.webcontinental.com.br",
-      "produtos_varridos": 387,
+      "produtos_varridos": 388,
       "candidatos_elegiveis": 38,
       "ofertas_com_frete_cep": 20,
       "status": "ok"
@@ -8735,7 +8814,7 @@
       "cidade": "Online (Entrega Brasil)",
       "observacao": "Especialista em ar-condicionado residencial e comercial (inclui Carrier Connect)",
       "url": "https://www.climario.com.br",
-      "produtos_varridos": 103,
+      "produtos_varridos": 102,
       "candidatos_elegiveis": 16,
       "ofertas_com_frete_cep": 13,
       "status": "ok"
@@ -8760,7 +8839,7 @@
       "observacao": "Loja oficial Samsung Brasil com frete reduzido para Goiânia",
       "url": "https://shop.samsung.com/br",
       "produtos_varridos": 141,
-      "candidatos_elegiveis": 5,
+      "candidatos_elegiveis": 6,
       "ofertas_com_frete_cep": 2,
       "status": "ok"
     },
@@ -8810,84 +8889,5 @@
       "url_cassete": "https://loja.gree.com.br/ar-condicionado/cassete/",
       "observacao": "Linha G-Top Auto, G-Diamond e Cassete 1 Via G-Línea (18k e 22k)"
     }
-  ],
-  "recordes_historicos": {
-    "tem_novo_recorde": false,
-    "novos_recordes": [],
-    "total_coletas_anteriores": 0,
-    "itens": {
-      "split_9k": {
-        "preco_atual": 2007.87,
-        "menor_anterior": null,
-        "data_menor_anterior": null,
-        "menor_historico": 2007.87,
-        "data_menor_historico": "29/12/2026 às 10:45 (Brasília)",
-        "novo_recorde": false,
-        "no_menor_historico": true,
-        "diferenca_vs_anterior": null,
-        "diferenca_pct": null,
-        "status": "primeira_coleta"
-      },
-      "split_12k": {
-        "preco_atual": 2279.05,
-        "menor_anterior": null,
-        "data_menor_anterior": null,
-        "menor_historico": 2279.05,
-        "data_menor_historico": "29/12/2026 às 10:45 (Brasília)",
-        "novo_recorde": false,
-        "no_menor_historico": true,
-        "diferenca_vs_anterior": null,
-        "diferenca_pct": null,
-        "status": "primeira_coleta"
-      },
-      "cassete_18k": {
-        "preco_atual": 5862.38,
-        "menor_anterior": null,
-        "data_menor_anterior": null,
-        "menor_historico": 5862.38,
-        "data_menor_historico": "29/12/2026 às 10:45 (Brasília)",
-        "novo_recorde": false,
-        "no_menor_historico": true,
-        "diferenca_vs_anterior": null,
-        "diferenca_pct": null,
-        "status": "primeira_coleta"
-      },
-      "cassete_24k": {
-        "preco_atual": 7547.04,
-        "menor_anterior": null,
-        "data_menor_anterior": null,
-        "menor_historico": 7547.04,
-        "data_menor_historico": "29/12/2026 às 10:45 (Brasília)",
-        "novo_recorde": false,
-        "no_menor_historico": true,
-        "diferenca_vs_anterior": null,
-        "diferenca_pct": null,
-        "status": "primeira_coleta"
-      },
-      "combo_18k": {
-        "preco_atual": 14436.22,
-        "menor_anterior": null,
-        "data_menor_anterior": null,
-        "menor_historico": 14436.22,
-        "data_menor_historico": "29/12/2026 às 10:45 (Brasília)",
-        "novo_recorde": false,
-        "no_menor_historico": true,
-        "diferenca_vs_anterior": null,
-        "diferenca_pct": null,
-        "status": "primeira_coleta"
-      },
-      "combo_24k": {
-        "preco_atual": 16120.88,
-        "menor_anterior": null,
-        "data_menor_anterior": null,
-        "menor_historico": 16120.88,
-        "data_menor_historico": "29/12/2026 às 10:45 (Brasília)",
-        "novo_recorde": false,
-        "no_menor_historico": true,
-        "diferenca_vs_anterior": null,
-        "diferenca_pct": null,
-        "status": "primeira_coleta"
-      }
-    }
-  }
+  ]
 }
