@@ -1,0 +1,54 @@
+name: Monitor de Preços Ar-Condicionado (2x/dia)
+
+on:
+  schedule:
+    # 09:00 e 18:00 no horário de Brasília (UTC-3)
+    - cron: "0 12,21 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: monitor-precos
+  cancel-in-progress: false
+
+jobs:
+  coletar-e-notificar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Instalar dependências
+        run: pip install -r requirements.txt
+
+      - name: Coletar preços + frete CEP 74911-110 e enviar alertas
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          EMAIL_TO: ${{ secrets.EMAIL_TO }}
+          DASHBOARD_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+        run: python -m scraper.run --notify
+
+      - name: Salvar dados atualizados (atualiza GitHub Pages automaticamente)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data/latest.json docs/data/history.json
+          if git diff --staged --quiet; then
+            echo "Sem alterações nos dados."
+          else
+            git commit -m "chore: atualizar preços CEP 74911-110 ($(TZ='America/Sao_Paulo' date '+%d/%m/%Y %H:%M'))"
+            git push
+          fi

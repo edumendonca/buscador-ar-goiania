@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Buscador de Ar-Condicionado · Goiânia (CEP 74911-110)</title>
+  <meta
+    name="description"
+    content="Monitor automático de preços de ar-condicionado Inverter Classe A com Wi-Fi (9.000 e 12.000 BTUs) e Cassete 1 Via (18.000 vs 24.000 BTUs) com frete incluso para CEP 74911-110 e lojas físicas em Goiânia."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand-block">
+        <div class="brand-mark" aria-hidden="true">❄</div>
+        <div>
+          <h1>Buscador de Ar-Condicionado · Goiânia</h1>
+          <p class="subtitle">
+            Gree, LG, Midea e Samsung · 220V · Inverter · Classe A · Wi-Fi · Frete real incluso para
+            <strong id="meta-cep">CEP 74911-110</strong>
+          </p>
+        </div>
+      </div>
+      <div class="header-meta">
+        <div class="meta-item">
+          <span class="meta-label">Última atualização</span>
+          <span class="meta-value" id="meta-updated">Carregando...</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Ofertas válidas no CEP</span>
+          <span class="meta-value mono" id="meta-count">—</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Resumo do Pacote Completo (2x 9k + 2x 12k + 1x Cassete) -->
+    <section class="section" aria-labelledby="sec-combo-title">
+      <div class="section-header">
+        <div>
+          <h2 id="sec-combo-title">Simulador do Pacote Completo (5 aparelhos)</h2>
+          <p class="section-desc">
+            2× Split 9.000 BTUs + 2× Split 12.000 BTUs + 1× Cassete 1 Via — frete real para 2 unidades nos Splits e 1 unidade no Cassete. Clique em <strong>“Usar no pacote”</strong> em qualquer oferta abaixo para personalizar.
+          </p>
+        </div>
+        <button id="btn-reset-combo" class="btn-secondary" type="button" hidden>
+          Restaurar menores preços
+        </button>
+      </div>
+
+      <div class="combo-grid" id="combo-grid">
+        <!-- Preenchido via JS -->
+      </div>
+    </section>
+
+    <!-- Comparativo direto Cassete 1 Via 18.000 vs 24.000 BTUs -->
+    <section class="section" aria-labelledby="sec-cassete-title">
+      <div class="section-header">
+        <div>
+          <h2 id="sec-cassete-title">Comparativo Cassete 1 Via: 18.000 vs 24.000 BTUs</h2>
+          <p class="section-desc">
+            Menor preço à vista (PIX) com frete incluso para o CEP 74911-110, geral e por fabricante.
+            A linha Gree G-Línea 1 Via opera em 22.000 BTUs no patamar superior (sinalizada na tabela).
+          </p>
+        </div>
+      </div>
+
+      <div class="table-card">
+        <div class="table-scroll">
+          <table class="compare-table" id="cassete-compare-table">
+            <thead>
+              <tr>
+                <th>Escopo / Marca</th>
+                <th>Melhor 18.000 BTUs (PIX + frete)</th>
+                <th>Melhor 24.000 BTUs / Gree 22k (PIX + frete)</th>
+                <th>Diferença (24k vs 18k)</th>
+              </tr>
+            </thead>
+            <tbody id="cassete-compare-body">
+              <!-- Preenchido via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Explorador de Ofertas por Categoria -->
+    <section class="section" aria-labelledby="sec-offers-title">
+      <div class="section-header">
+        <div>
+          <h2 id="sec-offers-title">Ranking de Ofertas com Link para Comprar</h2>
+          <p class="section-desc">
+            Ordenado pelo menor valor final no PIX + frete para o CEP 74911-110, exibindo também o parcelamento sem juros e opções de loja física em Goiânia.
+          </p>
+        </div>
+      </div>
+
+      <nav class="category-tabs" role="tablist" aria-label="Categorias de ar-condicionado" id="category-tabs">
+        <button class="tab-btn active" role="tab" aria-selected="true" data-cat="split_9k" id="tab-split-9k">
+          <span>Split 9.000 BTUs</span>
+          <span class="tab-meta">Precisa 2 un.</span>
+          <span class="tab-count" id="count-split_9k">0</span>
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-cat="split_12k" id="tab-split-12k">
+          <span>Split 12.000 BTUs</span>
+          <span class="tab-meta">Precisa 2 un.</span>
+          <span class="tab-count" id="count-split_12k">0</span>
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-cat="cassete_18k" id="tab-cassete-18k">
+          <span>Cassete 1 Via 18.000</span>
+          <span class="tab-meta">Inverter 220V</span>
+          <span class="tab-count" id="count-cassete_18k">0</span>
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-cat="cassete_24k" id="tab-cassete-24k">
+          <span>Cassete 1 Via 24.000</span>
+          <span class="tab-meta">Incl. Gree 22k</span>
+          <span class="tab-count" id="count-cassete_24k">0</span>
+        </button>
+      </nav>
+
+      <!-- Barra de filtros -->
+      <div class="filters-bar">
+        <div class="filter-group" role="group" aria-label="Filtrar por tipo de loja">
+          <button class="chip active" data-store-type="all" id="filter-store-all">Todas as lojas</button>
+          <button class="chip" data-store-type="fisica_goiania" id="filter-store-gyn">Lojas Físicas Goiânia</button>
+          <button class="chip" data-store-type="online" id="filter-store-online">Lojas Online</button>
+        </div>
+
+        <div class="filter-group" role="group" aria-label="Filtrar por marca" id="brand-filters">
+          <button class="chip active" data-brand="all" id="filter-brand-all">Todas marcas</button>
+          <button class="chip" data-brand="Gree" id="filter-brand-gree">Gree</button>
+          <button class="chip" data-brand="LG" id="filter-brand-lg">LG</button>
+          <button class="chip" data-brand="Midea" id="filter-brand-midea">Midea</button>
+          <button class="chip" data-brand="Samsung" id="filter-brand-samsung">Samsung</button>
+        </div>
+
+        <div class="filter-controls">
+          <label class="sr-only" for="sort-select">Ordenar por</label>
+          <select id="sort-select" class="select-input">
+            <option value="pix_frete">Menor PIX + frete (1 un.)</option>
+            <option value="total_2x">Menor PIX + frete (2 un.)</option>
+            <option value="parcelado_frete">Menor parcelado + frete</option>
+            <option value="frete">Menor frete</option>
+          </select>
+
+          <label class="sr-only" for="search-input">Buscar modelo ou loja</label>
+          <input
+            type="search"
+            id="search-input"
+            class="text-input"
+            placeholder="Filtrar modelo, loja (ex: WindFree, Catral)..."
+          />
+        </div>
+      </div>
+
+      <!-- Destaque rápido da melhor loja física em Goiânia na categoria atual -->
+      <div id="gyn-highlight" class="gyn-highlight" hidden></div>
+
+      <!-- Lista de ofertas -->
+      <div id="offers-list" class="offers-list" aria-live="polite">
+        <div class="empty-state">Carregando ofertas verificadas...</div>
+      </div>
+    </section>
+
+    <!-- Histórico de preços -->
+    <section class="section" aria-labelledby="sec-history-title">
+      <div class="section-header">
+        <div>
+          <h2 id="sec-history-title">Evolução dos Menores Preços (Atualização 2× ao dia)</h2>
+          <p class="section-desc">
+            Histórico automático gravado pelo GitHub Actions às 09h e 18h (horário de Brasília).
+          </p>
+        </div>
+      </div>
+      <div class="history-card" id="history-container">
+        <!-- Gráfico / tabela de histórico via JS -->
+      </div>
+    </section>
+
+    <!-- Lojas Monitoradas e Referências Físicas em Goiânia -->
+    <section class="section" aria-labelledby="sec-stores-title">
+      <div class="section-header">
+        <div>
+          <h2 id="sec-stores-title">Lojas Monitoradas e Consulta Rápida em Goiânia</h2>
+          <p class="section-desc">
+            Cobertura automática via API de catálogo + simulação real de frete para 74911-110, além de atalhos diretos para lojas físicas locais sem API aberta de frete.
+          </p>
+        </div>
+      </div>
+
+      <div class="stores-layout">
+        <div class="panel-card">
+          <h3>Monitoramento Automático (Preço + Frete CEP 74911-110)</h3>
+          <ul class="store-status-list" id="monitored-stores-list"></ul>
+        </div>
+        <div class="panel-card">
+          <h3>Lojas Físicas em Goiânia & Referências Diretas</h3>
+          <ul class="ref-stores-list" id="reference-stores-list"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>
+        Preços e fretes coletados automaticamente nas APIs públicas das lojas para o CEP 74911-110.
+        Confirme sempre o valor final e disponibilidade no carrinho da loja antes de finalizar a compra.
+      </p>
+      <p class="mono" id="footer-schedule">Agendamento automático: 09:00 e 18:00 BRT</p>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
