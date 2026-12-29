@@ -270,9 +270,7 @@ a {
 .combo-item-name {
   color: var(--text-secondary);
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.4;
 }
 
 .combo-item-name a {

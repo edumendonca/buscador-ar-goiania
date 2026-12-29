@@ -251,7 +251,7 @@
     const melhorGyn = state.data.melhores_fisicas_goiania?.[cat];
     if (melhorGyn && state.storeType !== "online") {
       const retTxt = melhorGyn.retirada_goiania
-        ? ` · Retirada grátis (${melhorGyn.retirada_goiania.prazo})`
+        ? ` · Retirada grátis em ${melhorGyn.retirada_goiania.prazo}`
         : "";
       const freteTxt =
         melhorGyn.frete_1x === 0
@@ -350,6 +350,7 @@
               class="offer-thumb"
               src="${esc(of.imagem)}"
               alt="${esc(of.titulo)}"
+              referrerpolicy="no-referrer"
               loading="lazy"
             />
             <div class="offer-info">
