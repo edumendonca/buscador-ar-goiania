@@ -14,9 +14,11 @@ from .config import (
     CEP_DESTINO,
     CEP_FORMATADO,
     CIDADE_REFERENCIA,
+    DATA_LIMITE_ENTREGA_BR,
     LOJAS,
     LOJAS_FISICAS_REFERENCIA_GOIANIA,
     MARCAS_PERMITIDAS,
+    MAX_PROFUNDIDADE_CASSETE_CM,
     QUANTIDADES_COMBO,
 )
 from .notifier import brl, notificar_se_configurado
@@ -260,11 +262,14 @@ def executar_coleta(enviar_alertas: bool = False) -> Dict[str, Any]:
         "cep": CEP_DESTINO,
         "cep_formatado": CEP_FORMATADO,
         "cidade_referencia": CIDADE_REFERENCIA,
+        "data_limite_entrega_br": DATA_LIMITE_ENTREGA_BR,
+        "max_profundidade_cassete_cm": MAX_PROFUNDIDADE_CASSETE_CM,
         "marcas": list(MARCAS_PERMITIDAS),
         "criterios": {
             "voltagem": "220V",
+            "prazo_maximo": f"Entrega ou retirada até {DATA_LIMITE_ENTREGA_BR}",
             "splits": "Inverter · Classe Energética A · Wi-Fi · Só Frio",
-            "cassete": "Cassete 1 Via · Inverter · 18.000 vs 24.000 BTUs (incl. Gree 22.000 BTUs) · Frio ou Quente/Frio",
+            "cassete": f"Cassete 1 Via · Inverter · 18.000 vs 24.000 BTUs (incl. Gree 22.000 BTUs) · Rebaixo no forro ≤ {int(MAX_PROFUNDIDADE_CASSETE_CM)} cm",
             "ordenacao_padrao": "Menor preço à vista (PIX) + frete para CEP 74911-110",
         },
         "atualizado_utc": agora_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),

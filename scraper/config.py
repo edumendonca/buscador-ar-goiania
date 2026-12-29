@@ -1,11 +1,25 @@
 """Configurações centralizadas do buscador de preços de ar-condicionado."""
 
 from dataclasses import dataclass
+from datetime import date
 from typing import List
 
 CEP_DESTINO = "74911110"
 CEP_FORMATADO = "74911-110"
 CIDADE_REFERENCIA = "Goiânia / Aparecida de Goiânia - GO"
+
+# Prazo máximo obrigatório para entrega (ou retirada em Goiânia)
+DATA_LIMITE_ENTREGA = date(2027, 1, 15)
+DATA_LIMITE_ENTREGA_BR = "15/01/2027"
+
+# Feriados nacionais que não contam como dia útil na estimativa da transportadora
+FERIADOS_NACIONAIS = {
+    date(2026, 12, 25),
+    date(2027, 1, 1),
+}
+
+# Profundidade máxima de embutimento (rebaixo do forro) do Cassete 1 Via, em cm
+MAX_PROFUNDIDADE_CASSETE_CM = 30.0
 
 MARCAS_PERMITIDAS = ("Gree", "LG", "Midea", "Samsung")
 

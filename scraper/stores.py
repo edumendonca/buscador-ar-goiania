@@ -3,17 +3,26 @@
 from __future__ import annotations
 
 import logging
+import math
 import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import quote
 
 import requests
 
 from .classifier import classificar_produto, extrair_precos_vtex
-from .config import CEP_DESTINO, LojaConfig, TERMOS_BUSCA_VTEX
+from .config import (
+    CEP_DESTINO,
+    DATA_LIMITE_ENTREGA,
+    FERIADOS_NACIONAIS,
+    LojaConfig,
+    TERMOS_BUSCA_VTEX,
+)
 
 logger = logging.getLogger(__name__)
+BRT = timezone(timedelta(hours=-3))
 
 HEADERS_PADRAO = {
     "User-Agent": (
@@ -29,13 +38,47 @@ def _parse_prazo_dias(shipping_estimate: str) -> str:
     """Converte '8bd' / '3d' da VTEX para texto amigável em português."""
     if not shipping_estimate:
         return "A confirmar"
-    m = re.match(r"(\d+)\s*(bd|d)", str(shipping_estimate).lower().strip())
+    m = re.match(r"(\d+)\s*(bd|d|h)", str(shipping_estimate).lower().strip())
     if not m:
         return str(shipping_estimate)
     qtd, unidade = int(m.group(1)), m.group(2)
     if unidade == "bd":
         return f"{qtd} dia útil" if qtd == 1 else f"{qtd} dias úteis"
+    if unidade == "h":
+        return f"{qtd} hora" if qtd == 1 else f"{qtd} horas"
     return f"{qtd} dia" if qtd == 1 else f"{qtd} dias"
+
+
+def calcular_data_entrega(
+    shipping_estimate: str,
+    data_base: Optional[date] = None,
+) -> Optional[date]:
+    """
+    Calcula a data estimada de entrega a partir do código VTEX ('8bd', '5d', '24h').
+    Para dias úteis ('bd'), pula sábados, domingos e feriados nacionais configurados.
+    """
+    if not shipping_estimate:
+        return None
+    m = re.match(r"(\d+)\s*(bd|d|h)", str(shipping_estimate).lower().strip())
+    if not m:
+        return None
+
+    hoje = data_base or datetime.now(BRT).date()
+    qtd, unidade = int(m.group(1)), m.group(2)
+
+    if unidade == "h":
+        return hoje + timedelta(days=math.ceil(qtd / 24.0))
+    if unidade == "d":
+        return hoje + timedelta(days=qtd)
+
+    # Dias úteis ('bd')
+    atual = hoje
+    restantes = qtd
+    while restantes > 0:
+        atual += timedelta(days=1)
+        if atual.weekday() < 5 and atual not in FERIADOS_NACIONAIS:
+            restantes -= 1
+    return atual
 
 
 def _eh_ponto_retirada_goiania(sla: Dict[str, Any]) -> bool:
@@ -59,10 +102,12 @@ def simular_frete_vtex(
     seller_id: str,
     quantidade: int = 1,
     cep: str = CEP_DESTINO,
+    data_limite: Optional[date] = DATA_LIMITE_ENTREGA,
 ) -> Optional[Dict[str, Any]]:
     """
     Simula frete real na API pública de checkout VTEX para o CEP informado.
-    Retorna a menor entrega para o CEP e, quando disponível, retirada em loja física em Goiânia.
+    Aplica o prazo máximo obrigatório (ex.: até 15/01/2027) selecionando o frete
+    mais barato que chega dentro da data limite.
     """
     url = f"{loja.base_url}/api/checkout/pub/orderForms/simulation"
     params = {"sc": loja.sales_channel} if loja.sales_channel else None
@@ -99,18 +144,43 @@ def simular_frete_vtex(
     if not slas:
         return {"disponivel_cep": False, "sim_data": data}
 
-    entregas = [s for s in slas if s.get("deliveryChannel") == "delivery"]
-    retiradas_gyn = [
-        s
-        for s in slas
-        if s.get("deliveryChannel") == "pickup-in-point" and _eh_ponto_retirada_goiania(s)
-    ]
+    hoje_brt = datetime.now(BRT).date()
+    aplicar_limite = data_limite is not None and hoje_brt <= data_limite
 
-    melhor_entrega = min(entregas, key=lambda s: s.get("price", 10**9)) if entregas else None
-    melhor_retirada = min(retiradas_gyn, key=lambda s: s.get("price", 10**9)) if retiradas_gyn else None
+    def _filtrar_por_prazo(lista_slas: List[Dict[str, Any]]) -> List[Tuple[Dict[str, Any], Optional[date]]]:
+        validos: List[Tuple[Dict[str, Any], Optional[date]]] = []
+        for s in lista_slas:
+            dt = calcular_data_entrega(s.get("shippingEstimate", ""), data_base=hoje_brt)
+            if aplicar_limite:
+                if dt is None or dt > data_limite:
+                    continue
+            validos.append((s, dt))
+        return validos
+
+    entregas_validas = _filtrar_por_prazo(
+        [s for s in slas if s.get("deliveryChannel") == "delivery"]
+    )
+    retiradas_validas = _filtrar_por_prazo(
+        [
+            s
+            for s in slas
+            if s.get("deliveryChannel") == "pickup-in-point" and _eh_ponto_retirada_goiania(s)
+        ]
+    )
+
+    melhor_entrega, data_entrega = (
+        min(entregas_validas, key=lambda pair: pair[0].get("price", 10**9))
+        if entregas_validas
+        else (None, None)
+    )
+    melhor_retirada, data_retirada = (
+        min(retiradas_validas, key=lambda pair: pair[0].get("price", 10**9))
+        if retiradas_validas
+        else (None, None)
+    )
 
     if not melhor_entrega and not melhor_retirada:
-        return {"disponivel_cep": False, "sim_data": data}
+        return {"disponivel_cep": False, "motivo_bloqueio": "prazo_excedido", "sim_data": data}
 
     frete_entrega = round(melhor_entrega["price"] / 100.0, 2) if melhor_entrega else None
     prazo_entrega = _parse_prazo_dias(melhor_entrega.get("shippingEstimate", "")) if melhor_entrega else None
@@ -123,16 +193,21 @@ def simular_frete_vtex(
             "nome_loja": pinfo.get("friendlyName") or melhor_retirada.get("name") or loja.nome,
             "preco": round(melhor_retirada.get("price", 0) / 100.0, 2),
             "prazo": _parse_prazo_dias(melhor_retirada.get("shippingEstimate", "")),
+            "data_estimada_iso": data_retirada.isoformat() if data_retirada else None,
+            "data_estimada_br": data_retirada.strftime("%d/%m/%Y") if data_retirada else None,
         }
 
-    # Menor custo logístico considerando entrega no CEP (ou retirada gratuita em Goiânia se não houver entrega)
+    # Menor custo logístico considerando entrega no CEP (ou retirada gratuita em Goiânia se só retirada atender o prazo)
     frete_efetivo = frete_entrega if frete_entrega is not None else retirada_info["preco"]
     modo_frete = "entrega" if frete_entrega is not None else "retirada_goiania"
+    data_efetiva = data_entrega if data_entrega is not None else data_retirada
 
     return {
         "disponivel_cep": True,
         "frete_entrega": frete_entrega,
         "prazo_entrega": prazo_entrega,
+        "data_entrega_iso": data_efetiva.isoformat() if data_efetiva else None,
+        "data_entrega_br": data_efetiva.strftime("%d/%m/%Y") if data_efetiva else None,
         "retirada_goiania": retirada_info,
         "frete_efetivo": frete_efetivo,
         "modo_frete": modo_frete,
@@ -331,6 +406,8 @@ def coletar_loja_vtex(loja: LojaConfig) -> Tuple[List[Dict[str, Any]], Dict[str,
                 **precos,
                 "frete_entrega": sim.get("frete_entrega"),
                 "prazo_entrega": sim.get("prazo_entrega"),
+                "data_entrega_iso": sim.get("data_entrega_iso"),
+                "data_entrega_br": sim.get("data_entrega_br"),
                 "frete_1x": frete_1x,
                 "frete_2x": frete_2x,
                 "modo_frete": sim.get("modo_frete"),

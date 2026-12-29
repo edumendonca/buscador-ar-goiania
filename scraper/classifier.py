@@ -6,7 +6,11 @@ import re
 import unicodedata
 from typing import Any, Dict, List, Optional, Tuple
 
-from .config import MARCAS_PERMITIDAS, PRECO_MINIMO_CATEGORIA
+from .config import (
+    MARCAS_PERMITIDAS,
+    MAX_PROFUNDIDADE_CASSETE_CM,
+    PRECO_MINIMO_CATEGORIA,
+)
 
 # Palavras-chave que desclassificam imediatamente o anúncio (não é aparelho completo da categoria)
 TERMOS_EXCLUIDOS = (
@@ -367,6 +371,129 @@ def _detectar_classe_energetica(titulo_norm: str, specs: Dict[str, str], desc_no
     return "Não informada"
 
 
+# Dimensões oficiais de referência da evaporadora (em cm) para Cassete 1 Via das 4 marcas
+# quando anúncios de marketplace omitem a ficha técnica na API VTEX.
+DIMENSOES_CASSETE_REFERENCIA: Dict[str, Dict[str, float]] = {
+    "LG": {
+        "rebaixo_forro_cm": 13.2,
+        "profundidade_horizontal_cm": 45.0,
+        "largura_cm": 118.0,
+    },
+    "Midea": {
+        "rebaixo_forro_cm": 13.0,
+        "profundidade_horizontal_cm": 45.0,
+        "largura_cm": 118.0,
+    },
+    "Gree": {
+        "rebaixo_forro_cm": 18.3,
+        "profundidade_horizontal_cm": 39.5,
+        "largura_cm": 99.7,
+    },
+    "Samsung": {
+        "rebaixo_forro_cm": 13.5,
+        "profundidade_horizontal_cm": 41.0,
+        "largura_cm": 120.0,
+    },
+}
+
+
+def _converter_para_cm(valor: float, texto_unidade: str) -> float:
+    """Converte um valor numérico em mm ou cm para centímetros."""
+    if "mm" in texto_unidade or valor >= 100.0:
+        # Heurística segura: se >= 150 ou explicitamente mm, converter mm -> cm
+        if "mm" in texto_unidade or valor >= 150.0:
+            return round(valor / 10.0, 1)
+    return round(valor, 1)
+
+
+def extrair_dimensoes_cassete(
+    specs: Dict[str, str],
+    desc_norm: str,
+    marca: str,
+) -> Dict[str, Any]:
+    """
+    Extrai as 3 medidas da evaporadora do Cassete 1 Via (em cm):
+      - rebaixo_forro_cm: altura/profundidade vertical embutida no entreforro (menor eixo)
+      - profundidade_horizontal_cm: profundidade horizontal no plano do teto/sanca (eixo médio)
+      - largura_cm: comprimento frontal da evaporadora (maior eixo)
+    Usa a ficha técnica da loja quando válida e cai para tabela oficial do fabricante se ausente.
+    """
+    triplas_encontradas: List[List[float]] = []
+
+    # 1. Buscar campo composto tipo "13,2 x 118 x 45" ou "997×183×395mm" para evaporadora/interna
+    for k, v in specs.items():
+        if not any(w in k for w in ("evaporadora", "interna")):
+            continue
+        if any(w in k for w in ("condensadora", "externa", "grelha", "painel", "embalagem", "peso")):
+            continue
+        nums = re.findall(r"\d+(?:[.,]\d+)?", v)
+        if len(nums) >= 3:
+            vals_raw = [float(n.replace(",", ".")) for n in nums[:3]]
+            unidade_ctx = f"{k} {v}"
+            # Se qualquer eixo >= 200 ou mencionar mm, todos os 3 estão em mm
+            em_mm = "mm" in unidade_ctx or max(vals_raw) >= 200.0
+            vals_cm = [round(x / 10.0, 1) if em_mm else round(x, 1) for x in vals_raw]
+            vals_cm.sort()
+            # Sanidade física para evaporadora de Cassete 1 Via: min 10-45cm, mid 25-75cm, max 65-160cm
+            if 10.0 <= vals_cm[0] <= 45.0 and 25.0 <= vals_cm[1] <= 75.0 and 65.0 <= vals_cm[2] <= 160.0:
+                triplas_encontradas.append(vals_cm)
+
+    # 2. Buscar campos separados (Altura / Largura / Comprimento ou Profundidade Evaporadora)
+    if not triplas_encontradas:
+        partes: List[float] = []
+        for k, v in specs.items():
+            if not any(w in k for w in ("evaporadora", "interna")):
+                continue
+            if any(w in k for w in ("condensadora", "externa", "grelha", "painel", "embalagem", "peso")):
+                continue
+            if any(w in k for w in ("altura", "largura", "comprimento", "profundidade")):
+                m = re.search(r"(\d+(?:[.,]\d+)?)", v)
+                if m:
+                    num = float(m.group(1).replace(",", "."))
+                    cm = _converter_para_cm(num, f"{k} {v}")
+                    if 10.0 <= cm <= 160.0:
+                        partes.append(cm)
+        if len(partes) >= 3:
+            vals_cm = sorted(partes[:3])
+            if 10.0 <= vals_cm[0] <= 45.0 and 25.0 <= vals_cm[1] <= 75.0 and 65.0 <= vals_cm[2] <= 160.0:
+                triplas_encontradas.append(vals_cm)
+
+    # 3. Buscar na descrição (ex.: "unidade interna (997x183x395 mm)")
+    if not triplas_encontradas:
+        m_desc = re.search(
+            r"(?:evaporadora|unidade\s+interna)[^0-9]{0,25}(\d+(?:[.,]\d+)?)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(mm|cm)?",
+            desc_norm,
+        )
+        if m_desc:
+            vals_raw = [float(m_desc.group(i).replace(",", ".")) for i in (1, 2, 3)]
+            unid = m_desc.group(4) or ""
+            em_mm = unid == "mm" or max(vals_raw) >= 200.0
+            vals_cm = sorted(round(x / 10.0, 1) if em_mm else round(x, 1) for x in vals_raw)
+            if 10.0 <= vals_cm[0] <= 45.0 and 25.0 <= vals_cm[1] <= 75.0 and 65.0 <= vals_cm[2] <= 160.0:
+                triplas_encontradas.append(vals_cm)
+
+    if triplas_encontradas:
+        rebaixo, prof_horiz, largura = triplas_encontradas[0]
+        fonte = "ficha_loja"
+    else:
+        ref = DIMENSOES_CASSETE_REFERENCIA.get(marca)
+        if not ref:
+            return {}
+        rebaixo = ref["rebaixo_forro_cm"]
+        prof_horiz = ref["profundidade_horizontal_cm"]
+        largura = ref["largura_cm"]
+        fonte = "referencia_fabricante"
+
+    return {
+        "rebaixo_forro_cm": rebaixo,
+        "profundidade_horizontal_cm": prof_horiz,
+        "largura_cm": largura,
+        "fonte": fonte,
+        "atende_rebaixo_30cm": rebaixo <= MAX_PROFUNDIDADE_CASSETE_CM,
+        "atende_horizontal_30cm": prof_horiz <= MAX_PROFUNDIDADE_CASSETE_CM,
+    }
+
+
 def classificar_produto(produto: Dict[str, Any], sku_name: str = "") -> Optional[Dict[str, Any]]:
     """
     Valida e classifica um produto VTEX em uma das 4 categorias alvo:
@@ -406,6 +533,7 @@ def classificar_produto(produto: Dict[str, Any], sku_name: str = "") -> Optional
     classe = _detectar_classe_energetica(titulo_norm, specs, desc_norm)
 
     eh_cassete = _eh_cassete_1_via(titulo_norm, specs, desc_norm)
+    dimensoes_evaporadora: Optional[Dict[str, Any]] = None
 
     if eh_cassete:
         if btus == 18000:
@@ -416,6 +544,10 @@ def classificar_produto(produto: Dict[str, Any], sku_name: str = "") -> Optional
                 return None
             categoria = "cassete_24k"
         else:
+            return None
+        # Extrair dimensões e exigir profundidade/rebaixo vertical <= 30 cm
+        dimensoes_evaporadora = extrair_dimensoes_cassete(specs, desc_norm, marca)
+        if dimensoes_evaporadora and not dimensoes_evaporadora["atende_rebaixo_30cm"]:
             return None
         # No Cassete 1 Via, aceita Frio e Quente/Frio (pois LG/Samsung costumam ser Q/F)
     else:
@@ -448,6 +580,7 @@ def classificar_produto(produto: Dict[str, Any], sku_name: str = "") -> Optional
         "voltagem": voltagem if voltagem != "Desconhecida" else "220V",
         "ciclo": ciclo if ciclo != "Desconhecido" else ("Frio" if not eh_cassete else "Verificar"),
         "cassete_1_via": eh_cassete,
+        "dimensoes_evaporadora": dimensoes_evaporadora,
         "preco_minimo_sanidade": PRECO_MINIMO_CATEGORIA[categoria],
     }
 

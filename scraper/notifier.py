@@ -27,8 +27,18 @@ def _linha_oferta_tg(titulo_cat: str, oferta: Optional[Dict[str, Any]], qtd: int
 
     frete = oferta.get("frete_1x", 0.0)
     frete_txt = "Frete GRÁTIS" if frete == 0 else f"Frete {brl(frete)}"
+    data_ent = oferta.get("data_entrega_br")
+    prazo_txt = f" · entrega até {data_ent}" if data_ent else ""
     retirada = oferta.get("retirada_goiania")
     ret_txt = " · Retira em Goiânia GRÁTIS" if retirada and retirada.get("preco", 1) == 0 else ""
+
+    dims = oferta.get("dimensoes_evaporadora")
+    dims_txt = ""
+    if dims:
+        dims_txt = (
+            f"\n• Dimensões evap.: rebaixo/alt. <b>{dims['rebaixo_forro_cm']:.1f} cm</b> (≤ 30 cm) · "
+            f"prof. horiz. {dims['profundidade_horizontal_cm']:.1f} cm · larg. {dims['largura_cm']:.1f} cm"
+        )
 
     linha_qtd = ""
     if qtd == 2:
@@ -42,8 +52,8 @@ def _linha_oferta_tg(titulo_cat: str, oferta: Optional[Dict[str, Any]], qtd: int
     return (
         f"<b>{html.escape(titulo_cat)}</b>\n"
         f"• <b>{brl(oferta['total_pix_com_frete'])}</b> no PIX c/ frete "
-        f"({brl(oferta['preco_pix'])} + {frete_txt}{ret_txt})\n"
-        f"• Parcelado: {parc}{linha_qtd}\n"
+        f"({brl(oferta['preco_pix'])} + {frete_txt}{prazo_txt}{ret_txt})\n"
+        f"• Parcelado: {parc}{linha_qtd}{dims_txt}\n"
         f"• {html.escape(oferta['marca'])} — {html.escape(oferta['titulo'][:72])}\n"
         f"• Loja: {html.escape(oferta['loja_nome'])} ({html.escape(oferta['loja_cidade'])})\n"
         f"• <a href=\"{html.escape(oferta['link'])}\">Comprar agora</a>\n"

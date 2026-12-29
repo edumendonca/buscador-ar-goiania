@@ -56,6 +56,12 @@
   function renderHeader() {
     const d = state.data;
     document.getElementById("meta-cep").textContent = `CEP ${d.cep_formatado}`;
+    if (d.data_limite_entrega_br) {
+      document.getElementById("meta-deadline").textContent = `Entrega até ${d.data_limite_entrega_br}`;
+    }
+    if (d.max_profundidade_cassete_cm) {
+      document.getElementById("meta-depth").textContent = `Rebaixo Cassete ≤ ${d.max_profundidade_cassete_cm} cm`;
+    }
     document.getElementById("meta-updated").textContent = d.atualizado_brt;
     document.getElementById("meta-count").textContent = `${d.total_ofertas} ofertas`;
 
@@ -185,17 +191,23 @@
     const tbody = document.getElementById("cassete-compare-body");
 
     function cellOffer(of) {
-      if (!of) return `<span class="cell-detail">Sem estoque no CEP 74911-110</span>`;
+      if (!of) return `<span class="cell-detail">Sem estoque com entrega até 15/01 no CEP 74911-110</span>`;
       const freteTxt = of.frete_1x === 0 ? "Frete GRÁTIS" : `Frete ${brl(of.frete_1x)}`;
       const gynTag = of.loja_tipo === "fisica_goiania" ? " · Loja Física GYN" : "";
+      const dataTag = of.data_entrega_br ? ` · Entrega até ${of.data_entrega_br}` : "";
+      const dims = of.dimensoes_evaporadora;
+      const dimsLine = dims
+        ? `<div class="cell-detail">Evap.: rebaixo <strong>${dims.rebaixo_forro_cm.toFixed(1).replace(".", ",")} cm</strong> (≤ 30 cm) · prof. horiz. ${dims.profundidade_horizontal_cm.toFixed(1).replace(".", ",")} cm · larg. ${dims.largura_cm.toFixed(1).replace(".", ",")} cm</div>`
+        : "";
       return `
         <div class="cell-price mono">${brl(of.total_pix_com_frete)}</div>
         <div class="cell-detail">
           ${esc(of.marca)} ${of.btus.toLocaleString("pt-BR")} BTUs · ${esc(of.ciclo)} · ${esc(of.loja_nome)}${gynTag}
         </div>
         <div class="cell-detail">
-          PIX ${brl(of.preco_pix)} + ${freteTxt} · ${of.max_parcelas_sem_juros}× ${brl(of.valor_parcela_sem_juros)} s/ juros
+          PIX ${brl(of.preco_pix)} + ${freteTxt}${dataTag} · ${of.max_parcelas_sem_juros}× ${brl(of.valor_parcela_sem_juros)} s/ juros
         </div>
+        ${dimsLine}
         <a class="cell-link" href="${esc(of.link)}" target="_blank" rel="noopener">Comprar na loja ↗</a>
       `;
     }
@@ -253,6 +265,9 @@
       const retTxt = melhorGyn.retirada_goiania
         ? ` · Retirada grátis em ${melhorGyn.retirada_goiania.prazo}`
         : "";
+      const dataTxt = melhorGyn.data_entrega_br
+        ? ` · Entrega até ${melhorGyn.data_entrega_br}`
+        : "";
       const freteTxt =
         melhorGyn.frete_1x === 0
           ? "Frete GRÁTIS para 74911-110"
@@ -262,7 +277,7 @@
         <div>
           <strong>Menor preço em loja física de Goiânia:</strong>
           <span class="mono"><strong>${brl(melhorGyn.total_pix_com_frete)}</strong></span>
-          (${esc(melhorGyn.loja_nome)} · ${esc(melhorGyn.marca)} · ${freteTxt}${retTxt})
+          (${esc(melhorGyn.loja_nome)} · ${esc(melhorGyn.marca)} · ${freteTxt}${dataTxt}${retTxt})
         </div>
         <a class="btn-primary" href="${esc(melhorGyn.link)}" target="_blank" rel="noopener">
           Ver na ${esc(melhorGyn.loja_nome)} ↗
@@ -302,7 +317,7 @@
     if (!filtered.length) {
       container.innerHTML = `
         <div class="empty-state">
-          Nenhuma oferta encontrada com esses filtros. Tente limpar a busca ou selecionar "Todas as lojas" / "Todas marcas".
+          Nenhuma oferta encontrada com esses filtros (prazo máximo até 15/01/2027). Tente limpar a busca ou selecionar "Todas as lojas" / "Todas marcas".
         </div>
       `;
       return;
@@ -315,15 +330,29 @@
       .map((of, idx) => {
         const isWinner = idx === 0;
         const isPicked = offerKey(of) === pickedKey;
+        const prazoSuffix = of.data_entrega_br
+          ? ` (até ${of.data_entrega_br}${of.prazo_entrega ? ` · ${of.prazo_entrega}` : ""})`
+          : of.prazo_entrega
+            ? ` (${of.prazo_entrega})`
+            : "";
         const freteTxt =
           of.frete_1x === 0
-            ? "Frete GRÁTIS"
-            : `Frete ${brl(of.frete_1x)}${of.prazo_entrega ? ` (${of.prazo_entrega})` : ""}`;
+            ? `Frete GRÁTIS${prazoSuffix}`
+            : `Frete ${brl(of.frete_1x)}${prazoSuffix}`;
 
         const retBadge =
           of.retirada_goiania && of.retirada_goiania.disponivel
             ? `<span class="badge free">Retira em Goiânia ${of.retirada_goiania.preco === 0 ? "GRÁTIS" : brl(of.retirada_goiania.preco)} (${esc(of.retirada_goiania.prazo)})</span>`
             : "";
+
+        const dataBadge = of.data_entrega_br
+          ? `<span class="badge accent">Chega até ${esc(of.data_entrega_br.slice(0, 5))}</span>`
+          : "";
+
+        const dims = of.dimensoes_evaporadora;
+        const dimsBadge = dims
+          ? `<span class="badge">Rebaixo ${dims.rebaixo_forro_cm.toFixed(1).replace(".", ",")} cm (≤ 30 cm)</span><span class="badge">Prof. horiz. ${dims.profundidade_horizontal_cm.toFixed(1).replace(".", ",")} cm</span>`
+          : "";
 
         const btuLabel =
           cat === "cassete_24k" && of.btus === 22000
@@ -366,6 +395,8 @@
                     : `<span class="badge">Online</span>`
                 }
                 ${of.frete_1x === 0 ? `<span class="badge free">Frete Grátis</span>` : ""}
+                ${dataBadge}
+                ${dimsBadge}
                 ${retBadge}
               </div>
               <div class="offer-title">${esc(of.titulo)}</div>

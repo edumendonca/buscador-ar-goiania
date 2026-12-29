@@ -111,6 +111,41 @@ class TestClassifier(unittest.TestCase):
         self.assertEqual(p["preco_pix"], 1900.0)
         self.assertEqual(p["desconto_pix_pct"], 5.0)
 
+    def test_dimensoes_cassete_extrai_mm_e_rejeita_rebaixo_maior_30cm(self):
+        prod_ok = {
+            "brand": "LG",
+            "productName": "Ar Condicionado Split Cassete 1 Via Inverter LG 18.000 BTUs Quente e Frio 220V",
+            "Dimensões Evaporadora 1 (LxAxP)mm": ["1180 x 132 x 450"],
+        }
+        res_ok = classificar_produto(prod_ok)
+        self.assertIsNotNone(res_ok)
+        dims = res_ok["dimensoes_evaporadora"]
+        self.assertEqual(dims["rebaixo_forro_cm"], 13.2)
+        self.assertEqual(dims["profundidade_horizontal_cm"], 45.0)
+        self.assertEqual(dims["largura_cm"], 118.0)
+        self.assertTrue(dims["atende_rebaixo_30cm"])
+
+        prod_alto = {
+            "brand": "Gree",
+            "productName": "Ar Condicionado Split Cassete 1 Via Inverter Gree 18.000 BTUs Frio 220V",
+            "Dimensões Evaporadora (AxLxP) cm": ["35,0 x 100,0 x 45,0"],
+        }
+        self.assertIsNone(classificar_produto(prod_alto))
+
+    def test_calculo_prazo_entrega_ate_15_janeiro_pula_feriado_ano_novo(self):
+        from datetime import date
+        from scraper.stores import calcular_data_entrega
+
+        base = date(2026, 12, 29)
+        # 2 dias úteis: 30/12 e 31/12
+        self.assertEqual(calcular_data_entrega("2bd", data_base=base), date(2026, 12, 31))
+        # 3 dias úteis pula 01/01 (feriado) e fim de semana -> 04/01/2027
+        self.assertEqual(calcular_data_entrega("3bd", data_base=base), date(2027, 1, 4))
+        # 12 dias úteis chega exatamente em 15/01/2027
+        self.assertEqual(calcular_data_entrega("12bd", data_base=base), date(2027, 1, 15))
+        # 13 dias úteis passa do limite -> 18/01/2027
+        self.assertEqual(calcular_data_entrega("13bd", data_base=base), date(2027, 1, 18))
+
 
 if __name__ == "__main__":
     unittest.main()
