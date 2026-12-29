@@ -1,25 +1,5 @@
 [
   {
-    "timestamp_utc": "2026-12-29T13:02:31Z",
-    "timestamp_brt": "29/12/2026 às 10:02 (Brasília)",
-    "split_9k_min": 2006.47,
-    "split_12k_min": 2261.47,
-    "cassete_18k_min": 6154.78,
-    "cassete_24k_min": 7547.04,
-    "combo_18k": 14543.55,
-    "combo_24k": 15935.81
-  },
-  {
-    "timestamp_utc": "2026-12-29T13:29:32Z",
-    "timestamp_brt": "29/12/2026 às 10:29 (Brasília)",
-    "split_9k_min": 2007.87,
-    "split_12k_min": 2478.9,
-    "cassete_18k_min": 6154.78,
-    "cassete_24k_min": 7547.04,
-    "combo_18k": 14829.32,
-    "combo_24k": 16221.58
-  },
-  {
     "timestamp_utc": "2026-12-29T13:45:13Z",
     "timestamp_brt": "29/12/2026 às 10:45 (Brasília)",
     "split_9k_min": 2007.87,

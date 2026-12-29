@@ -159,14 +159,131 @@ def _calcular_combo_total(categorias: Dict[str, List[Dict[str, Any]]]) -> Dict[s
     }
 
 
-def _atualizar_historico(latest: Dict[str, Any]) -> List[Dict[str, Any]]:
+def _carregar_historico() -> List[Dict[str, Any]]:
     history_path = DATA_DIR / "history.json"
-    historico: List[Dict[str, Any]] = []
-    if history_path.exists():
-        try:
-            historico = json.loads(history_path.read_text(encoding="utf-8"))
-        except Exception:
-            historico = []
+    if not history_path.exists():
+        return []
+    try:
+        dados = json.loads(history_path.read_text(encoding="utf-8"))
+        return dados if isinstance(dados, list) else []
+    except Exception:
+        return []
+
+
+def calcular_recordes_historicos(
+    historico_anterior: List[Dict[str, Any]],
+    atuais: Dict[str, Optional[float]],
+    timestamp_atual_brt: str,
+) -> Dict[str, Any]:
+    """
+    Compara os menores preços da coleta atual com todos os pontos anteriores em history.json.
+    Sinaliza:
+      - 'novo_recorde': estritamente menor que o menor preço já encontrado antes
+      - 'igual_recorde': empatado com o menor preço já encontrado
+      - 'acima_recorde': mais caro que o menor preço já encontrado (mostra diferença e data)
+      - 'primeira_coleta': ainda não há histórico anterior para comparar
+    """
+    mapeamento_hist = {
+        "split_9k": "split_9k_min",
+        "split_12k": "split_12k_min",
+        "cassete_18k": "cassete_18k_min",
+        "cassete_24k": "cassete_24k_min",
+        "combo_18k": "combo_18k",
+        "combo_24k": "combo_24k",
+    }
+
+    itens: Dict[str, Dict[str, Any]] = {}
+    novos_recordes: List[str] = []
+
+    for chave, campo_hist in mapeamento_hist.items():
+        preco_atual = atuais.get(chave)
+        if preco_atual is None:
+            itens[chave] = {
+                "preco_atual": None,
+                "menor_anterior": None,
+                "data_menor_anterior": None,
+                "menor_historico": None,
+                "data_menor_historico": None,
+                "novo_recorde": False,
+                "no_menor_historico": False,
+                "diferenca_vs_anterior": None,
+                "diferenca_pct": None,
+                "status": "indisponivel",
+            }
+            continue
+
+        anteriores = [
+            (float(p[campo_hist]), p.get("timestamp_brt", ""))
+            for p in historico_anterior
+            if p.get(campo_hist) is not None
+        ]
+
+        if not anteriores:
+            itens[chave] = {
+                "preco_atual": round(preco_atual, 2),
+                "menor_anterior": None,
+                "data_menor_anterior": None,
+                "menor_historico": round(preco_atual, 2),
+                "data_menor_historico": timestamp_atual_brt,
+                "novo_recorde": False,
+                "no_menor_historico": True,
+                "diferenca_vs_anterior": None,
+                "diferenca_pct": None,
+                "status": "primeira_coleta",
+            }
+            continue
+
+        menor_ant, data_ant = min(anteriores, key=lambda x: x[0])
+        diff = round(preco_atual - menor_ant, 2)
+        diff_pct = round((diff / menor_ant) * 100.0, 1) if menor_ant > 0 else 0.0
+
+        if diff < -0.009:
+            status = "novo_recorde"
+            novo_recorde = True
+            no_menor = True
+            menor_hist = round(preco_atual, 2)
+            data_hist = timestamp_atual_brt
+            novos_recordes.append(chave)
+        elif abs(diff) <= 0.009:
+            status = "igual_recorde"
+            novo_recorde = False
+            no_menor = True
+            menor_hist = round(menor_ant, 2)
+            data_hist = data_ant
+        else:
+            status = "acima_recorde"
+            novo_recorde = False
+            no_menor = False
+            menor_hist = round(menor_ant, 2)
+            data_hist = data_ant
+
+        itens[chave] = {
+            "preco_atual": round(preco_atual, 2),
+            "menor_anterior": round(menor_ant, 2),
+            "data_menor_anterior": data_ant,
+            "menor_historico": menor_hist,
+            "data_menor_historico": data_hist,
+            "novo_recorde": novo_recorde,
+            "no_menor_historico": no_menor,
+            "diferenca_vs_anterior": diff,
+            "diferenca_pct": diff_pct,
+            "status": status,
+        }
+
+    return {
+        "tem_novo_recorde": len(novos_recordes) > 0,
+        "novos_recordes": novos_recordes,
+        "total_coletas_anteriores": len(historico_anterior),
+        "itens": itens,
+    }
+
+
+def _atualizar_historico(
+    latest: Dict[str, Any],
+    historico_anterior: Optional[List[Dict[str, Any]]] = None,
+) -> List[Dict[str, Any]]:
+    history_path = DATA_DIR / "history.json"
+    historico = list(historico_anterior) if historico_anterior is not None else _carregar_historico()
 
     cats = latest["categorias"]
     ponto = {
@@ -252,12 +369,29 @@ def executar_coleta(enviar_alertas: bool = False) -> Dict[str, Any]:
 
     agora_utc = datetime.now(timezone.utc)
     agora_brt = agora_utc.astimezone(BRT)
+    timestamp_brt = agora_brt.strftime("%d/%m/%Y às %H:%M (Brasília)")
 
     comparativo_cassete = _calcular_comparativo_cassete(
         categorias["cassete_18k"],
         categorias["cassete_24k"],
     )
     combo_total = _calcular_combo_total(categorias)
+
+    # Comparar menores preços atuais com o histórico anterior para detectar recordes
+    historico_anterior = _carregar_historico()
+    atuais_para_recorde = {
+        "split_9k": categorias["split_9k"][0]["total_pix_com_frete"] if categorias["split_9k"] else None,
+        "split_12k": categorias["split_12k"][0]["total_pix_com_frete"] if categorias["split_12k"] else None,
+        "cassete_18k": categorias["cassete_18k"][0]["total_pix_com_frete"] if categorias["cassete_18k"] else None,
+        "cassete_24k": categorias["cassete_24k"][0]["total_pix_com_frete"] if categorias["cassete_24k"] else None,
+        "combo_18k": combo_total["com_cassete_18k_pix"],
+        "combo_24k": combo_total["com_cassete_24k_pix"],
+    }
+    recordes_historicos = calcular_recordes_historicos(
+        historico_anterior=historico_anterior,
+        atuais=atuais_para_recorde,
+        timestamp_atual_brt=timestamp_brt,
+    )
 
     # Melhores ofertas em lojas físicas em Goiânia por categoria
     melhores_fisicas_gyn = {
@@ -280,12 +414,13 @@ def executar_coleta(enviar_alertas: bool = False) -> Dict[str, Any]:
             "ordenacao_padrao": "Menor preço à vista (PIX) + frete para CEP 74911-110",
         },
         "atualizado_utc": agora_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "atualizado_brt": agora_brt.strftime("%d/%m/%Y às %H:%M (Brasília)"),
+        "atualizado_brt": timestamp_brt,
         "total_ofertas": len(todas_ofertas),
         "categorias": categorias,
         "melhores_fisicas_goiania": melhores_fisicas_gyn,
         "comparativo_cassete": comparativo_cassete,
         "combo_total": combo_total,
+        "recordes_historicos": recordes_historicos,
         "lojas_monitoradas": resumos_lojas,
         "lojas_referencia_goiania": LOJAS_FISICAS_REFERENCIA_GOIANIA,
     }
@@ -293,7 +428,7 @@ def executar_coleta(enviar_alertas: bool = False) -> Dict[str, Any]:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     latest_path = DATA_DIR / "latest.json"
     latest_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-    _atualizar_historico(payload)
+    _atualizar_historico(payload, historico_anterior=historico_anterior)
 
     _imprimir_resumo_terminal(payload)
 

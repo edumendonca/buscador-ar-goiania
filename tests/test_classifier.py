@@ -170,6 +170,61 @@ class TestClassifier(unittest.TestCase):
         self.assertEqual(res_24["categoria"], "cassete_24k")
         self.assertIsNone(classificar_produto(split_carrier_9))
 
+    def test_recorde_historico_e_alerta_telegram(self):
+        from scraper.notifier import montar_mensagem_telegram
+        from scraper.run import calcular_recordes_historicos
+
+        hist = [
+            {
+                "timestamp_brt": "29/12/2026 às 09:00 (Brasília)",
+                "split_9k_min": 2100.0,
+                "split_12k_min": 2400.0,
+                "cassete_18k_min": 6000.0,
+                "cassete_24k_min": 7600.0,
+                "combo_18k": 15000.0,
+                "combo_24k": 16600.0,
+            },
+            {
+                "timestamp_brt": "29/12/2026 às 18:00 (Brasília)",
+                "split_9k_min": 2050.0,
+                "split_12k_min": 2300.0,
+                "cassete_18k_min": 5900.0,
+                "cassete_24k_min": 7600.0,
+                "combo_18k": 14600.0,
+                "combo_24k": 16300.0,
+            },
+        ]
+        atuais = {
+            "split_9k": 1990.0,     # novo recorde (-60 vs 2050)
+            "split_12k": 2300.0,    # igual ao menor histórico
+            "cassete_18k": 5980.0,  # acima do menor histórico (+80 vs 5900)
+            "cassete_24k": 7500.0,  # novo recorde (-100 vs 7600)
+            "combo_18k": 14560.0,   # novo recorde (-40 vs 14600)
+            "combo_24k": 16350.0,   # acima (+50)
+        }
+        rec = calcular_recordes_historicos(hist, atuais, "30/12/2026 às 09:00 (Brasília)")
+        self.assertTrue(rec["tem_novo_recorde"])
+        self.assertEqual(rec["novos_recordes"], ["split_9k", "cassete_24k", "combo_18k"])
+        self.assertEqual(rec["itens"]["split_9k"]["status"], "novo_recorde")
+        self.assertEqual(rec["itens"]["split_9k"]["diferenca_vs_anterior"], -60.0)
+        self.assertEqual(rec["itens"]["split_12k"]["status"], "igual_recorde")
+        self.assertEqual(rec["itens"]["cassete_18k"]["status"], "acima_recorde")
+        self.assertEqual(rec["itens"]["cassete_18k"]["diferenca_vs_anterior"], 80.0)
+
+        # Verificar que a mensagem Telegram exibe o banner de novo recorde
+        fake_payload = {
+            "cep_formatado": "74911-110",
+            "atualizado_brt": "30/12/2026 às 09:00 (Brasília)",
+            "categorias": {"split_9k": [], "split_12k": [], "cassete_18k": [], "cassete_24k": []},
+            "comparativo_cassete": {},
+            "combo_total": {"com_cassete_18k_pix": 14560.0, "com_cassete_24k_pix": 16350.0},
+            "recordes_historicos": rec,
+        }
+        msg = montar_mensagem_telegram(fake_payload)
+        self.assertIn("NOVO MENOR PREÇO HISTÓRICO ENCONTRADO", msg)
+        self.assertIn("Split 9.000 BTUs", msg)
+        self.assertIn("NOVO RECORDE!", msg)
+
 
 if __name__ == "__main__":
     unittest.main()

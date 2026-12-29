@@ -21,7 +21,45 @@ def brl(valor: Optional[float]) -> str:
     return f"R$ {valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
-def _linha_oferta_tg(titulo_cat: str, oferta: Optional[Dict[str, Any]], qtd: int = 1) -> str:
+LABELS_RECORDES = {
+    "split_9k": "Split 9.000 BTUs",
+    "split_12k": "Split 12.000 BTUs",
+    "cassete_18k": "Cassete 1 Via 18.000 BTUs",
+    "cassete_24k": "Cassete 1 Via 24.000 / 22.000 BTUs",
+    "combo_18k": "Pacote completo c/ Cassete 18k",
+    "combo_24k": "Pacote completo c/ Cassete 24k/22k",
+}
+
+
+def _texto_status_recorde(rec: Optional[Dict[str, Any]]) -> str:
+    if not rec:
+        return ""
+    st = rec.get("status")
+    if st == "novo_recorde":
+        economia = abs(float(rec.get("diferenca_vs_anterior") or 0.0))
+        pct = abs(float(rec.get("diferenca_pct") or 0.0))
+        return (
+            f"\n• 🏆 <b>NOVO MENOR PREÇO HISTÓRICO!</b> "
+            f"(caiu {brl(economia)} / -{pct:.1f}% vs {brl(rec.get('menor_anterior'))})"
+        )
+    if st == "igual_recorde":
+        return "\n• ✅ <i>Igual ao menor preço já encontrado até agora</i>"
+    if st == "acima_recorde":
+        diff = float(rec.get("diferenca_vs_anterior") or 0.0)
+        data_curta = str(rec.get("data_menor_historico") or "").split(" ")[0]
+        return (
+            f"\n• 📈 <i>+{brl(diff)} acima do menor histórico "
+            f"({brl(rec.get('menor_historico'))} em {html.escape(data_curta)})</i>"
+        )
+    return ""
+
+
+def _linha_oferta_tg(
+    titulo_cat: str,
+    oferta: Optional[Dict[str, Any]],
+    qtd: int = 1,
+    recorde: Optional[Dict[str, Any]] = None,
+) -> str:
     if not oferta:
         return f"<b>{html.escape(titulo_cat)}</b>\n• Nenhuma oferta disponível no CEP 74911-110\n"
 
@@ -48,9 +86,10 @@ def _linha_oferta_tg(titulo_cat: str, oferta: Optional[Dict[str, Any]], qtd: int
         linha_qtd = f"\n• <b>2 unidades c/ frete: {brl(total_2x)}</b> ({f2_txt})"
 
     parc = f"{oferta.get('max_parcelas_sem_juros', 1)}x de {brl(oferta.get('valor_parcela_sem_juros'))} sem juros ({brl(oferta.get('total_parcelado_com_frete'))} c/ frete)"
+    rec_txt = _texto_status_recorde(recorde)
 
     return (
-        f"<b>{html.escape(titulo_cat)}</b>\n"
+        f"<b>{html.escape(titulo_cat)}</b>{rec_txt}\n"
         f"• <b>{brl(oferta['total_pix_com_frete'])}</b> no PIX c/ frete "
         f"({brl(oferta['preco_pix'])} + {frete_txt}{prazo_txt}{ret_txt})\n"
         f"• Parcelado: {parc}{linha_qtd}{dims_txt}\n"
@@ -69,15 +108,34 @@ def montar_mensagem_telegram(dados: Dict[str, Any], dashboard_url: str = "") -> 
 
     comp = dados.get("comparativo_cassete", {})
     combo = dados.get("combo_total", {})
+    recordes = dados.get("recordes_historicos") or {}
+    rec_itens = recordes.get("itens") or {}
 
-    partes = [
-        f"<b>❄️ Radar de Ar-Condicionado — Goiânia (CEP {dados['cep_formatado']})</b>",
-        f"<i>Atualizado em {html.escape(dados['atualizado_brt'])}</i>\n",
-        _linha_oferta_tg("1) Split 9.000 BTUs Inverter Classe A + Wi-Fi (precisa de 2 un.)", top9, qtd=2),
-        _linha_oferta_tg("2) Split 12.000 BTUs Inverter Classe A + Wi-Fi (precisa de 2 un.)", top12, qtd=2),
-        _linha_oferta_tg("3A) Cassete 1 Via 18.000 BTUs Inverter", top18, qtd=1),
-        _linha_oferta_tg("3B) Cassete 1 Via 24.000 BTUs Inverter (incl. Gree 22k)", top24, qtd=1),
-    ]
+    partes = []
+
+    if recordes.get("tem_novo_recorde"):
+        linhas_rec = ["<b>🚨🏆 NOVO MENOR PREÇO HISTÓRICO ENCONTRADO!</b>"]
+        for chave in recordes.get("novos_recordes") or []:
+            info = rec_itens.get(chave) or {}
+            nome = LABELS_RECORDES.get(chave, chave)
+            economia = abs(float(info.get("diferenca_vs_anterior") or 0.0))
+            pct = abs(float(info.get("diferenca_pct") or 0.0))
+            linhas_rec.append(
+                f"• <b>{html.escape(nome)}</b>: {brl(info.get('preco_atual'))} "
+                f"(recorde anterior: {brl(info.get('menor_anterior'))} · <b>-{brl(economia)} / -{pct:.1f}%</b>)"
+            )
+        partes.append("\n".join(linhas_rec) + "\n")
+
+    partes.extend(
+        [
+            f"<b>❄️ Radar de Ar-Condicionado — Goiânia (CEP {dados['cep_formatado']})</b>",
+            f"<i>Atualizado em {html.escape(dados['atualizado_brt'])}</i>\n",
+            _linha_oferta_tg("1) Split 9.000 BTUs Inverter Classe A + Wi-Fi (precisa de 2 un.)", top9, qtd=2, recorde=rec_itens.get("split_9k")),
+            _linha_oferta_tg("2) Split 12.000 BTUs Inverter Classe A + Wi-Fi (precisa de 2 un.)", top12, qtd=2, recorde=rec_itens.get("split_12k")),
+            _linha_oferta_tg("3A) Cassete 1 Via 18.000 BTUs Inverter", top18, qtd=1, recorde=rec_itens.get("cassete_18k")),
+            _linha_oferta_tg("3B) Cassete 1 Via 24.000 BTUs Inverter (incl. Gree 22k)", top24, qtd=1, recorde=rec_itens.get("cassete_24k")),
+        ]
+    )
 
     if comp.get("diferenca_pix_com_frete") is not None:
         dif = comp["diferenca_pix_com_frete"]
@@ -88,10 +146,14 @@ def montar_mensagem_telegram(dados: Dict[str, Any], dashboard_url: str = "") -> 
         )
 
     if combo.get("com_cassete_18k_pix") or combo.get("com_cassete_24k_pix"):
+        r18 = rec_itens.get("combo_18k") or {}
+        r24 = rec_itens.get("combo_24k") or {}
+        tag18 = " 🏆 <b>NOVO RECORDE!</b>" if r18.get("novo_recorde") else ""
+        tag24 = " 🏆 <b>NOVO RECORDE!</b>" if r24.get("novo_recorde") else ""
         partes.append(
             "<b>🧾 Estimativa do Pacote Completo (2× 9k + 2× 12k + 1× Cassete):</b>\n"
-            f"• Com Cassete 18k: <b>{brl(combo.get('com_cassete_18k_pix'))}</b> (PIX c/ frete)\n"
-            f"• Com Cassete 24k: <b>{brl(combo.get('com_cassete_24k_pix'))}</b> (PIX c/ frete)\n"
+            f"• Com Cassete 18k: <b>{brl(combo.get('com_cassete_18k_pix'))}</b> (PIX c/ frete){tag18}\n"
+            f"• Com Cassete 24k: <b>{brl(combo.get('com_cassete_24k_pix'))}</b> (PIX c/ frete){tag24}\n"
         )
 
     if dashboard_url:
@@ -141,8 +203,11 @@ def enviar_email(dados: Dict[str, Any]) -> bool:
     dashboard_url = os.getenv("DASHBOARD_URL", "").strip()
     corpo_html = montar_mensagem_telegram(dados, dashboard_url=dashboard_url).replace("\n", "<br>")
 
+    recordes = dados.get("recordes_historicos") or {}
+    prefixo = "🚨 MENOR PREÇO HISTÓRICO! " if recordes.get("tem_novo_recorde") else ""
+
     msg = MIMEMultipart("alternative")
-    msg["Subject"] = f"Radar Ar-Condicionado Goiânia — {dados['atualizado_brt']}"
+    msg["Subject"] = f"{prefixo}Radar Ar-Condicionado Goiânia — {dados['atualizado_brt']}"
     msg["From"] = smtp_user
     msg["To"] = email_to
     msg.attach(MIMEText(f"<div style='font-family:sans-serif;line-height:1.6'>{corpo_html}</div>", "html", "utf-8"))

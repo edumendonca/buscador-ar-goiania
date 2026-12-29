@@ -8810,5 +8810,84 @@
       "url_cassete": "https://loja.gree.com.br/ar-condicionado/cassete/",
       "observacao": "Linha G-Top Auto, G-Diamond e Cassete 1 Via G-Línea (18k e 22k)"
     }
-  ]
+  ],
+  "recordes_historicos": {
+    "tem_novo_recorde": false,
+    "novos_recordes": [],
+    "total_coletas_anteriores": 0,
+    "itens": {
+      "split_9k": {
+        "preco_atual": 2007.87,
+        "menor_anterior": null,
+        "data_menor_anterior": null,
+        "menor_historico": 2007.87,
+        "data_menor_historico": "29/12/2026 às 10:45 (Brasília)",
+        "novo_recorde": false,
+        "no_menor_historico": true,
+        "diferenca_vs_anterior": null,
+        "diferenca_pct": null,
+        "status": "primeira_coleta"
+      },
+      "split_12k": {
+        "preco_atual": 2279.05,
+        "menor_anterior": null,
+        "data_menor_anterior": null,
+        "menor_historico": 2279.05,
+        "data_menor_historico": "29/12/2026 às 10:45 (Brasília)",
+        "novo_recorde": false,
+        "no_menor_historico": true,
+        "diferenca_vs_anterior": null,
+        "diferenca_pct": null,
+        "status": "primeira_coleta"
+      },
+      "cassete_18k": {
+        "preco_atual": 5862.38,
+        "menor_anterior": null,
+        "data_menor_anterior": null,
+        "menor_historico": 5862.38,
+        "data_menor_historico": "29/12/2026 às 10:45 (Brasília)",
+        "novo_recorde": false,
+        "no_menor_historico": true,
+        "diferenca_vs_anterior": null,
+        "diferenca_pct": null,
+        "status": "primeira_coleta"
+      },
+      "cassete_24k": {
+        "preco_atual": 7547.04,
+        "menor_anterior": null,
+        "data_menor_anterior": null,
+        "menor_historico": 7547.04,
+        "data_menor_historico": "29/12/2026 às 10:45 (Brasília)",
+        "novo_recorde": false,
+        "no_menor_historico": true,
+        "diferenca_vs_anterior": null,
+        "diferenca_pct": null,
+        "status": "primeira_coleta"
+      },
+      "combo_18k": {
+        "preco_atual": 14436.22,
+        "menor_anterior": null,
+        "data_menor_anterior": null,
+        "menor_historico": 14436.22,
+        "data_menor_historico": "29/12/2026 às 10:45 (Brasília)",
+        "novo_recorde": false,
+        "no_menor_historico": true,
+        "diferenca_vs_anterior": null,
+        "diferenca_pct": null,
+        "status": "primeira_coleta"
+      },
+      "combo_24k": {
+        "preco_atual": 16120.88,
+        "menor_anterior": null,
+        "data_menor_anterior": null,
+        "menor_historico": 16120.88,
+        "data_menor_historico": "29/12/2026 às 10:45 (Brasília)",
+        "novo_recorde": false,
+        "no_menor_historico": true,
+        "diferenca_vs_anterior": null,
+        "diferenca_pct": null,
+        "status": "primeira_coleta"
+      }
+    }
+  }
 }

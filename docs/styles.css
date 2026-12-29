@@ -161,6 +161,39 @@ a {
   gap: 36px;
 }
 
+/* Historical All-Time Low Alert Banner */
+.record-banner {
+  background: var(--green-soft);
+  border: 1px solid #9bd8b2;
+  border-radius: var(--radius-lg);
+  padding: 16px 20px;
+  color: #0e4f2a;
+  box-shadow: var(--shadow-sm);
+}
+
+.record-banner-title {
+  font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--green);
+  margin: 0 0 6px;
+}
+
+.record-banner-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.88rem;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.badge.record {
+  background: var(--green);
+  border-color: var(--green);
+  color: #ffffff;
+}
+
 .section-header {
   display: flex;
   align-items: flex-end;

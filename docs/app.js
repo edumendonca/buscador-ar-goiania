@@ -373,6 +373,19 @@
           ? `<span class="badge">Wi-Fi</span>`
           : `<span class="badge">Wi-Fi: ${esc(of.wifi_detalhe)}</span>`;
 
+        const catRecorde = state.data.recordes_historicos?.itens?.[cat];
+        let recordBadge = "";
+        if (isWinner && catRecorde) {
+          if (catRecorde.status === "novo_recorde") {
+            const econ = Math.abs(catRecorde.diferenca_vs_anterior || 0);
+            recordBadge = `<span class="badge record">Novo menor preço histórico (-${brl(econ)})</span>`;
+          } else if (catRecorde.status === "igual_recorde") {
+            recordBadge = `<span class="badge free">Menor preço já registrado</span>`;
+          } else if (catRecorde.status === "acima_recorde") {
+            recordBadge = `<span class="badge">+${brl(catRecorde.diferenca_vs_anterior)} acima do menor histórico (${brl(catRecorde.menor_historico)})</span>`;
+          }
+        }
+
         const line2x = isSplit
           ? of.frete_a_confirmar
             ? `<div class="price-2x mono">2 un. (sem frete): ${brl(of.total_2x_pix_com_frete)}</div>`
@@ -392,6 +405,7 @@
             <div class="offer-info">
               <div class="offer-badges">
                 <span class="badge brand">${esc(of.marca)}</span>
+                ${recordBadge}
                 ${btuLabel}
                 ${classeLabel}
                 ${wifiLabel}
@@ -648,6 +662,38 @@
     });
   }
 
+  function renderRecordBanner() {
+    const banner = document.getElementById("record-banner");
+    const rec = state.data?.recordes_historicos;
+    if (!banner || !rec || !rec.tem_novo_recorde || !(rec.novos_recordes || []).length) {
+      if (banner) banner.hidden = true;
+      return;
+    }
+    const labels = {
+      split_9k: "Split 9.000 BTUs",
+      split_12k: "Split 12.000 BTUs",
+      cassete_18k: "Cassete 1 Via 18.000 BTUs",
+      cassete_24k: "Cassete 1 Via 24.000 / 22.000 BTUs",
+      combo_18k: "Pacote completo c/ Cassete 18k",
+      combo_24k: "Pacote completo c/ Cassete 24k/22k",
+    };
+    const itemsHtml = rec.novos_recordes
+      .map((k) => {
+        const info = rec.itens?.[k];
+        if (!info) return "";
+        const econ = Math.abs(info.diferenca_vs_anterior || 0);
+        const pct = Math.abs(info.diferenca_pct || 0).toFixed(1).replace(".", ",");
+        return `<li><strong>${esc(labels[k] || k)}:</strong> <span class="mono"><strong>${brl(info.preco_atual)}</strong></span> (menor histórico anterior: <span class="mono">${brl(info.menor_anterior)}</span> · economia de <span class="mono"><strong>${brl(econ)} / -${pct}%</strong></span>)</li>`;
+      })
+      .join("");
+
+    banner.hidden = false;
+    banner.innerHTML = `
+      <h2 class="record-banner-title">Novo menor preço histórico encontrado nesta atualização!</h2>
+      <ul class="record-banner-list">${itemsHtml}</ul>
+    `;
+  }
+
   async function init() {
     bindEvents();
     try {
@@ -661,6 +707,7 @@
         state.history = await histRes.json();
       }
       renderHeader();
+      renderRecordBanner();
       renderCombo();
       renderCasseteCompare();
       renderOffers();
