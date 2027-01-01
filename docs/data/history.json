@@ -108,5 +108,15 @@
     "cassete_24k_min": 7631.86,
     "combo_18k": 14436.22,
     "combo_24k": 16205.7
+  },
+  {
+    "timestamp_utc": "2027-01-01T19:39:03Z",
+    "timestamp_brt": "01/01/2027 às 16:39 (Brasília)",
+    "split_9k_min": 2199.9,
+    "split_12k_min": 2279.05,
+    "cassete_18k_min": 5862.38,
+    "cassete_24k_min": 7631.86,
+    "combo_18k": 14820.28,
+    "combo_24k": 16589.76
   }
 ]
